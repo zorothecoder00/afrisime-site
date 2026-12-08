@@ -1,0 +1,200 @@
+  compte admin:  azerty@azerty.com
+                 azerty0000
+
+
+  Branchements externes (des clés ou des accès qui me manquent)
+
+  Élément: E-mails (clé Resend ou Brevo, adresse d'expédition sur ton domaine)
+  Effet tant que ce n'est pas fait: Aucun e-mail ne part : ni confirmation de
+  commande, ni lien « mot de passe oublié ». C'est le plus bloquant.
+  ────────────────────────────────────────
+  Élément: SMS / WhatsApp (une passerelle d'envoi)
+  Effet tant que ce n'est pas fait: Pas d'alerte au client sur son téléphone.
+  ────────────────────────────────────────
+  Élément: ERP AfriGes et CRM (adresses et jetons de leurs API)
+  Effet tant que ce n'est pas fait: Les commandes et les demandes restent dans
+  la
+  base du site, sans être transmises.
+  ────────────────────────────────────────
+  Élément: Domaine définitif (ex. afrisime.com)
+  Effet tant que ce n'est pas fait: Le site tourne sur
+  afrisime-site-kappa.vercel.app. Il faudra ensuite mettre à jour SITE_URL et
+  BETTER_AUTH_URL, puis l'adresse du webhook FedaPay.
+  ────────────────────────────────────────
+  Élément: Test du paiement réel
+  Effet tant que ce n'est pas fait: Mis de côté comme tu l'as demandé, mais à  
+  faire avant d'ouvrir le paiement aux clients.
+
+  Contenu à remplacer (dans /admin, par ton équipe)
+
+  - Coordonnées : le téléphone, le WhatsApp et l'adresse actuels sont des
+    exemples (Paramètres).
+  - Catalogue : les 19 produits sont des exemples, sans photos ; il faut les
+    vrais produits, prix et photos.
+  - Textes légaux : CGV, mentions légales et confidentialité sont provisoires, à
+    faire valider par un juriste.
+  - Articles d'exemple : les 3 articles de Média sont à remplacer ou à
+    supprimer.
+  - Logo et image de partage : aujourd'hui, le logo est un texte provisoire.
+
+  Comptes et sécurité
+
+  - Premier super administrateur en production, s'il n'existe pas encore : npm
+    run admin:create:prod -- email "Nom". Je peux le lancer si tu me donnes
+    l'e-mail et le nom ; tu taperas toi-même le mot de passe.
+  
+  - Sauvegardes : passer Neon sur une offre qui garde au moins 7 jours
+    d'historique et planifier l'export hebdomadaire
+    (docs/sauvegarde-restauration.md).
+
+  Côté projet
+
+  - Maquettes et prototype (livrables du §20) : le site lui-même fait office de
+    prototype et la page /design-system de kit graphique. S'il faut de vraies
+    maquettes à part, par exemple sur Figma, c'est un travail de designer.
+  - Formation des administrateurs : le guide existe
+    (docs/guide-administrateur.md et « Aide » dans /admin), mais la session de
+    formation reste à organiser.
+  - Mesure d'audience : créer un compte Google Tag Manager avec GA4 et coller
+    l'identifiant GTM-… dans /admin › SEO & menus.
+  - Search Console : ajouter le code de vérification au même endroit, puis y
+    déclarer /sitemap.xml.
+  - CI GitHub : elle se lance à chaque push sur main ; il faut juste vérifier
+    qu'elle passe au vert dans l'onglet Actions du dépôt.
+
+  Priorité : les e-mails, puis le domaine, puis le vrai catalogue. Dis-moi par
+  quoi tu veux commencer.
+
+
+● 1. E-mails avec Resend
+
+  Il faut d'abord un nom de domaine (par exemple afrisime.com). Resend n'envoie
+  aux clients que depuis une adresse de ton domaine, comme
+  commandes@afrisime.com. Sans domaine, il n'envoie qu'à ta propre adresse, donc
+  ce n'est pas utilisable pour les clients. Si tu n'as pas encore de domaine,
+  c'est l'étape zéro : tu l'achètes chez un registraire (OVH, Namecheap,
+  GoDaddy…), et il servira aussi d'adresse au site.
+
+  Ensuite :
+  1. Crée un compte sur resend.com.
+  2. Va dans Domains › Add Domain et saisis ton domaine. Un sous-domaine d'envoi
+     du type mail.afrisime.com est conseillé.
+  3. Resend affiche 3 ou 4 enregistrements DNS (des lignes TXT et MX) :
+     ajoute-les chez ton registraire, dans la zone DNS du domaine. La validation
+     prend de quelques minutes à quelques heures, et le domaine passe alors à «
+     Verified ».
+  4. Va dans API Keys › Create API Key, avec un accès en envoi (« Sending access
+     ») : tu obtiens une clé re_….
+  5. Colle-la dans .env.production.bak sans l'écrire ici, et dis-moi l'adresse
+     d'expédition choisie. Je mettrai dans Vercel :
+     - EMAIL_PROVIDER=resend ;
+     - EMAIL_API_KEY ;
+     - EMAIL_FROM="AfriSime <commandes@ton-domaine>" ;
+     - STAFF_NOTIFY_EMAIL, l'adresse de l'équipe qui reçoit les alertes de
+       commandes et de demandes.
+
+  L'offre gratuite de Resend suffit pour démarrer (environ 3 000 e-mails par
+  mois, à vérifier sur leur page tarifs).
+
+  Sans domaine, Brevo permet de démarrer en validant une seule adresse
+  d'expéditeur. Mais une adresse Gmail comme expéditeur tombe souvent en spam :
+  je le déconseille pour la production.
+
+  2. SMS et WhatsApp
+
+  Le site ne sait pas encore parler à un prestataire précis. Il envoie chaque
+  message vers une « passerelle » générique, qu'il faut choisir. Une fois le
+  prestataire choisi, j'écris le connecteur ; tu n'as qu'à me donner ses clés.
+  Les options :
+
+  Option: WhatsApp Business (Meta, API Cloud)
+  Pour: Canal le plus utilisé au Togo, peu cher
+  Contre: Démarches lourdes : compte Meta Business vérifié, numéro dédié,
+  modèles
+  de messages validés par Meta (de quelques jours à 2 semaines)
+  ────────────────────────────────────────
+  Option: SMS international (Twilio…)
+  Pour: Mise en place en une heure
+  Contre: Cher par SMS vers le Togo, nom d'expéditeur « AfriSime » pas toujours
+  garanti
+  ────────────────────────────────────────
+  Option: Agrégateur SMS local ou régional
+  Pour: Tarifs locaux, nom d'expéditeur possible
+  Contre: À choisir et contractualiser selon ce qui existe chez vous
+
+  Pour WhatsApp, les étapes sont les suivantes :
+  1. Crée un compte sur business.facebook.com et fais vérifier l'entreprise
+     (documents RCCM).
+  2. Sur developers.facebook.com, crée une application de type « Business » et
+     ajoute le produit WhatsApp.
+  3. Ajoute un numéro de téléphone dédié, qui ne doit pas déjà être utilisé sur
+     l'application WhatsApp.
+  4. Crée les modèles de messages : « commande enregistrée », « commande
+     expédiée », etc. Je peux te fournir les textes.
+  5. Récupère l'identifiant du numéro (Phone number ID) et un jeton d'accès
+     permanent (via un « System User »).
+
+  Ma recommandation : faire les e-mails d'abord, car ils débloquent le mot de
+  passe oublié et les confirmations. Pour les SMS et WhatsApp, lance les
+  démarches Meta en parallèle, ou choisis un fournisseur SMS. Dis-moi lequel et
+  j'écris le connecteur correspondant.
+
+  As-tu déjà un nom de domaine ?   
+
+
+ Ce qui manque ou reste partiel
+
+  1. Alertes de sécurité (§15) : les actions sensibles sont journalisées, mais
+     aucune alerte n'est envoyée. Seuls les leads et les commandes déclenchent
+     un email à l'équipe. Les échecs de connexion en série, les changements de
+     rôle ou la désactivation de la 2FA ne préviennent personne.
+  2. Aucune procédure si un admin perd sa 2FA : c'est le script admin:reset-2fa
+     dont on a parlé.
+  3. Les tests E2E ne couvrent pas le back-office connecté : c'est pour ça que
+     le bug de /admin corrigé tout à l'heure est passé inaperçu. REC-08 (stock
+     via l'API ERP) et REC-09 (publication CMS) ne sont testés qu'en tests
+     unitaires ; REC-12 (smartphone) est traité dans les tests marqués @mobile.
+  4. Staging (§5) : docs/deploiement.md prévoit un staging sur les branches
+     autres que main. Comme tu travailles uniquement sur main, ce staging n'est
+     jamais utilisé en pratique : tout part directement en production.
+  5. Pas de CSP (politique de sécurité du contenu) : c'est une protection
+     supplémentaire contre les injections de scripts, que le cahier des charges
+     ne demande pas explicitement.
+
+
+
+tu vas me créer pour mon patron et des utilisateurs futurs une documentation complète et compréhensible même pour les non dev de comment l'application fonctionne de bout en bout ( je ne sais pas si tu préfères le faire en prototype ou juste une explication visuelle détaillée de chaque action , route , bouton , mécanisme...de l'app)
+
+
+https://claude.ai/artifact/G4w6btThwYwgcBAx3UJH4q?via=
+https://claude.ai/artifact/2JD9kmibmGCDENHZTvGi8P?via=auto_preview
+https://claude.ai/artifact/41M5Ac9WmLMvWpLyQRTveT?via=auto_preview
+
+
+
+ Ce qui est en place :
+  - Le guide dans le projet : docs/guide-visuel.html, référencé dans le README.
+  - Dans le back-office : le lien « Guide visuel ↗ » juste après « Tableau de
+    bord ». Il ouvre le guide dans un nouvel onglet, pour l'équipe connectée
+    uniquement.
+  - La page en ligne : ⧉ https://claude.ai/artifact/G4w6btThwYwgcBAx3UJH4q, avec
+    le même contenu que la copie docs/.
+
+  Ce qu'il te reste à faire :
+  1. Vérifier le déploiement sur Vercel une fois celui de main terminé : ouvre
+     le back-office et clique sur « Guide visuel ↗ ». Je n'ai pas pu le tester
+     dans un navigateur.
+  2. Partager la page en ligne avec ton patron (menu « Partager » de la page) si
+     tu veux lui envoyer le lien. Pour l'instant, elle est privée. Il peut
+     aussi passer par le back-office s'il y a un compte.
+
+
+il n'y'a pas une autre façon d'envoyer ce type de lien artefact claude ??
+  Oui c'est normal qu'il soit privé, ou qu'l soit directement  placédans
+  l'app mais y'a pas un autre moyen aussi pour juste envoyer ça en lien public
+  à une personne ???
+
+
+On veut avoir le site ( surtout la partie pour les commandes et le back office) avec les données filtrées par pays ou localisation ( par exemple si moi je suis connecté depuis le ghana , je préfère ne voir que les données , c'est à dire , par exemple les produits disponibles au ghana etc etc)
+
+

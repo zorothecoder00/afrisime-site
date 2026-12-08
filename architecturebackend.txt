@@ -1,0 +1,107 @@
+Base de données : PostgreSQL + Drizzle ORM
+  - En local : PostgreSQL installé sur ta machine. pgAdmin n'est que l'outil
+    pour la consulter, pas la base elle-même.
+  - En production : Neon, avec l'URL de connexion « pooled » (celle qui contient
+    -pooler), adaptée aux fonctions serverless de Vercel.
+  - Staging : une branche Neon, gratuite et instantanée. Ça couvre l'exigence
+    dev / staging / production du cahier.
+  - Drizzle plutôt que Prisma : plus léger sur Vercel, schéma écrit en
+    TypeScript, et drizzle-kit génère les scripts de migration demandés au §20.
+  - Le seul changement entre local et production est la variable DATABASE_URL.
+
+  Contenu de la base : utilisateurs, sessions, commandes, lignes de commande,
+  leads, paniers sauvegardés, journal d'activité, clés anti-double commande et
+  limitation de débit.
+  Hors de la base : le catalogue et le stock. Ils restent dans les fichiers de
+  contenu pour l'instant, puis viendront du CMS ou de l'ERP. Le cahier (§23)
+  demande de ne pas dupliquer l'ERP.
+
+  Authentification : Better Auth
+  - Fonctionne avec Astro et Drizzle et stocke tout dans ta propre base, donc
+    aucun service externe payant.
+  - Mots de passe hachés, sessions sécurisées, limitation des tentatives de
+    connexion.
+  - Double authentification (MFA) disponible, et rôles disponibles pour les 7
+    rôles du §11.
+  - Lucia est abandonné, et Auth.js est moins bien intégré à Astro.
+
+  Deux types de comptes :
+  1. Équipe AfriSime (admin, e-commerce, commercial, etc.) : double
+     authentification obligatoire et rôles.
+  2. Clients (particuliers et professionnels) : profil, historique de commandes,
+     adresses et réassort. La commande sans compte reste possible.
+
+  Deux questions avant de commencer
+
+  1. Comptes clients maintenant, ou seulement les comptes de l'équipe d'abord ?
+     Je conseille les deux : le schéma est le même et l'effort supplémentaire
+     est faible.
+  2. Connexion des clients : e-mail + mot de passe, ou numéro de téléphone ? Au
+     Togo, le téléphone est souvent plus naturel, mais la connexion par code SMS
+     demande un prestataire SMS payant. Je propose l'e-mail + mot de passe pour
+     l'instant, en gardant le téléphone obligatoire sur le profil. La connexion
+     par SMS pourra être ajoutée plus tard.
+
+
+
+ Back-office (CMS) : le catalogue, les articles, les pages légales et la FAQ
+    sont passés en base, donc modifiables sans développeur (REC-09). Nouvelles
+    rubriques :
+    - catalogue (produits, formats et prix, photos, SEO, catégories, marques) ;
+    - promotions (codes promo, campagnes) ;
+    - contenus avec validation et publication programmée, prévisualisation,
+      vidéos et événements ;
+    - médias, FAQ ;
+    - SEO et menus (redirections 301, Tag Manager, Search Console) ;
+    - paramètres (coordonnées, livraison, moyens de paiement) ;
+    - clients et équipe (validation des comptes pro, rôles, blocage, création de
+      comptes d'équipe) ;
+    - rapports (paniers abandonnés, temps de réponse, recherches sans résultat,
+      export CSV) et journal d'activité.
+  - Paiement : FedaPay (Mobile Money et carte) avec webhook, possibilité de
+    réessayer après un échec, sans double commande. En local, une page de
+    simulation remplace le vrai paiement.
+  - Commande : tous les totaux sont calculés par le serveur. Le client suit sa
+    commande par un lien secret et peut l'annuler tant qu'elle n'est pas en
+    préparation. Les commandes impayées sont annulées automatiquement après 72
+    h.
+  - E-mails (Resend ou Brevo) : tout est prêt, ils partent dès que tu ajoutes la
+    clé. En attendant, chaque envoi est noté dans le back-office, mais rien ne
+    part, y compris les liens de mot de passe oublié.
+  - SMS et WhatsApp : branchement prévu vers une passerelle externe, à
+    configurer.
+  - ERP : un webhook permet à l'ERP de mettre à jour prix et stocks. Une tâche
+    quotidienne renvoie à l'ERP et au CRM ce qui n'est pas parti.
+  - Compte client : profil, adresses, favoris, « commander à nouveau », prix pro
+    pour les comptes validés.
+  - B2B : documents joints aux formulaires, attribution automatique des demandes
+    au commercial le moins chargé.
+  - Autres : sitemap dynamique, photos converties en WebP avec galerie et zoom,
+    page /design-system.
+  - Livrables techniques : tests Vitest et Playwright, CI GitHub Actions,
+    spécification OpenAPI, guide administrateur (aussi dans le back-office via «
+    Aide »), docs de déploiement et de sauvegarde. Tout est dans docs/ et le
+    README est à jour.
+
+  À faire de ton côté 
+
+  1. Appliquer la migration et importer le contenu de départ en local :
+  npm run db:migrate
+  npm run content:import
+     L'import refuse une base distante sans l'option --distant.
+  2. Lancer les tests de parcours : npx playwright install chromium la première
+     fois, puis npm run test:e2e, avec PAYMENT_PROVIDER=simulation dans le .env.
+  3. En production : appliquer d'abord npm run db:migrate:prod, puis renseigner
+     les nouvelles variables sur Vercel (CRON_SECRET, clés FedaPay, puis e-mails
+     quand tu auras la clé).
+
+  Limites
+
+  - FedaPay : l'intégration est écrite d'après leur API mais n'a pas été testée
+    contre leur environnement de test. Fais un essai en staging avant la mise en
+    ligne.
+  - Hors code : les maquettes UI et la formation des administrateurs relèvent de
+    l'humain ; le guide sert de support de formation.
+  - Tâche planifiée : sur l'offre gratuite de Vercel, elle ne tourne qu'une fois
+    par jour.
+
