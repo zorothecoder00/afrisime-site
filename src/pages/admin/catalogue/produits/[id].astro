@@ -195,12 +195,12 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                       </td>
                     ))}
                     {countryFields.map((f) => (
-                      <td class:list={['p-1', f.first && 'border-l border-line']} data-country-col={f.country}>
+                      <td class:list={['min-w-24 p-1', f.first && 'border-l border-line']} data-country-col={f.country}>
                         <input name={`variants[${i}][${f.input}]`} value={countryValue(v, f.country, f.key)} inputmode="decimal" class="input !py-2" aria-label={`${COUNTRIES[f.country].name} : ${f.label} — ${v.label || 'nouveau format'}`} />
                       </td>
                     ))}
-                    <td class="border-l border-line p-1"><input name={`variants[${i}][unit]`} value={v.unit} class="input !py-2" placeholder="sac" /></td>
-                    <td class="p-1"><input name={`variants[${i}][weightKg]`} value={v.weightKg || ''} inputmode="decimal" class="input !py-2" /></td>
+                    <td class="min-w-24 border-l border-line p-1"><input name={`variants[${i}][unit]`} value={v.unit} class="input !py-2" placeholder="sac" /></td>
+                    <td class="min-w-20 p-1"><input name={`variants[${i}][weightKg]`} value={v.weightKg || ''} inputmode="decimal" class="input !py-2" /></td>
                     <td class="p-1"><button type="button" class="btn btn-ghost btn-sm text-danger" data-remove-row aria-label="Retirer ce format">✕</button></td>
                   </tr>
                 ))}

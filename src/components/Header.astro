@@ -59,7 +59,7 @@ const isActive = (href: string) => {
     </a>
 
     <!-- Navigation desktop (dans la barre d'en-tête) -->
-    <nav aria-label="Navigation principale" class="hidden min-w-0 flex-1 lg:ml-2 lg:block" data-desktop-nav>
+    <nav aria-label="Navigation principale" class="hidden min-w-0 flex-1 lg:block" data-desktop-nav>
       <!-- Si le menu ne tient pas sur la ligne, l'en-tête passe en menu burger (script plus bas). -->
       <ul class="flex items-center justify-center-safe gap-0.5">
         {
@@ -101,7 +101,7 @@ const isActive = (href: string) => {
       {!Astro.url.pathname.startsWith('/admin') && (
       <details class="relative" data-country-switch>
         <summary class="btn btn-ghost btn-sm cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden" aria-label="Choisir le pays de la boutique">
-          <span class="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-extrabold text-brand-800 ring-1 ring-brand-200" data-country-flag aria-hidden="true">TG</span>
+          <span class="inline-block w-7 rounded-md bg-brand-50 py-0.5 text-center text-xs font-extrabold text-brand-800 ring-1 ring-brand-200" data-country-flag aria-hidden="true">TG</span>
           <span class="hidden text-sm font-semibold 2xl:inline" data-country-name>{COUNTRIES.TG.name}</span>
           <span class="hidden 2xl:inline"><Icon name="down" size={14} /></span>
         </summary>

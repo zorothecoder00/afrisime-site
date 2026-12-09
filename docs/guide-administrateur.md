@@ -11,13 +11,15 @@ Ce guide sert de support de formation pour l'équipe qui gère le site. Il est a
 
 | Rôle | Rubriques |
 | --- | --- |
-| Super administrateur | Tout, dont Clients & équipe (rôles, blocages, réinitialisation des mots de passe et de la 2FA), Paramètres (identité, coordonnées), Journal |
+| Super administrateur | Tout, dans tous les pays, dont Clients & équipe (rôles, pays de l'équipe, blocages, réinitialisation des mots de passe et de la 2FA), Paramètres (identité, coordonnées), Journal |
 | Administrateur web | Contenus (publication), Textes du site, FAQ, Programmes & projets, Catalogue (catégories et marques), Médias, SEO & menus, Rapports |
 | E-commerce manager | Commandes, Catalogue (dont types de prix), Promotions, Médias, Paramètres (livraison, paiement), Rapports |
 | Commercial B2B | Leads, validation des comptes pro, Rapports |
 | Service client | Commandes, Leads (contact, réclamations), FAQ |
 | Éditeur | Contenus (brouillons à faire valider) |
 | Analyste | Lecture seule, Rapports |
+
+Chaque membre de l'équipe peut être rattaché à un ou plusieurs pays (Togo, Bénin, Ghana) : il ne voit alors que les commandes, leads, clients et chiffres de ces pays. En haut du back-office, « Pays : … » indique les pays affichés (sélecteur pour qui en a plusieurs). Détails : 5. Gérer le catalogue › Pays.
 
 Toutes les actions sensibles (connexion, changement de statut, publication, suppression, export…) sont enregistrées dans le **Journal**.
 
@@ -90,7 +92,8 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
   - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
   - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
 - **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵), transmis à l'ERP.
-- **Codes promo** : réservés aux pays en FCFA (Togo, Bénin) pour l'instant.
+- **Codes promo** : chaque code a sa monnaie et ses pays (voir 6. Promotions).
+- **Textes, articles et campagnes** : communs à tous les pays.
 - **Équipe rattachée à ses pays** : dans **Clients & équipe**, chaque membre de l'équipe a des cases *Pays* (à la création ou sur sa ligne) ; aucune cochée = tous les pays. Il ne voit alors que les **commandes**, **leads**, **clients**, **paniers abandonnés** et **chiffres** de ses pays ; une fiche d'un autre pays lui est refusée. Le super administrateur voit toujours tous les pays. Changer les pays d'un compte ferme ses sessions.
 - **Sélecteur de pays du back-office** (en haut, à côté du nom) : pour qui a plusieurs pays, « Tous mes pays » ou un seul pays ; le choix est mémorisé et s'applique à toutes les rubriques (commandes, export CSV, leads, clients, tableau de bord, rapports).
 - **Tableau de bord et Rapports** : montants séparés par monnaie (« 12 500 FCFA · 50,00 GH₵ ») ; meilleures ventes, ventes par jour et paniers abandonnés dans la monnaie du pays. L'export CSV des commandes a les colonnes *Pays* et *Monnaie* (cedis avec deux décimales).
@@ -99,7 +102,8 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
 ## 6. Promotions
 
 - **Codes promo** : pourcentage ou montant, remise maximum, achat minimum, dates, nombre d'utilisations. Le code est vérifié par le serveur au panier et à la commande.
-- **Campagnes** : bloc « Offres du moment » de l'accueil, ou bandeau en haut de toutes les pages, avec dates de début et de fin.
+  **Valable** : « FCFA : Togo et Bénin », « FCFA : Togo seulement », « FCFA : Bénin seulement » ou « Cedis : Ghana ». Les montants (valeur d'un code « Montant », remise maximum, achat minimum) sont dans cette monnaie (cedis avec décimales, ex. `5,50`). Un code utilisé dans un autre pays est refusé avec le message « Ce code promo n'est pas valable au Ghana ». Pour une même offre dans plusieurs monnaies, créez un code par monnaie. La liste ne montre que les codes des pays visibles (sélecteur de pays du back-office).
+- **Campagnes** : bloc « Offres du moment » de l'accueil, ou bandeau en haut de toutes les pages, avec dates de début et de fin. Elles sont communes à tous les pays, comme les textes du site et les articles.
 - **Prix barrés** : sur chaque produit (voir 5). Ajoutez le badge « Promotion » pour qu'il apparaisse dans le filtre « En promotion ».
 
 ### Mise en forme des textes

@@ -469,8 +469,12 @@ export const promoCodes = pgTable('promo_codes', {
   code: text('code').primaryKey(),
   description: text('description').notNull().default(''),
   kind: text('kind').notNull(), // pourcentage | montant
-  /** Pourcentage (5 = 5 %) ou montant en FCFA. */
+  /** Pourcentage (5 = 5 %) ou montant dans la monnaie du code (cedis : en pesewas). */
   value: integer('value').notNull(),
+  /** Monnaie du code (montant, remise maximum, achat minimum) : valable seulement dans les pays de cette monnaie. */
+  currency: text('currency').notNull().default('XOF'),
+  /** Pays où le code est accepté, parmi ceux de sa monnaie ; vide = tous. */
+  countries: text('countries').array().notNull().default(sql`ARRAY[]::text[]`),
   maxDiscount: integer('max_discount'),
   minSubtotal: integer('min_subtotal').notNull().default(0),
   startsAt: timestamp('starts_at', { withTimezone: true }),

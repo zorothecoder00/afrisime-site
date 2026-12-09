@@ -12,14 +12,19 @@ import { bool, dateTime, deny, int, optionalStr, safeHref, slugify, str } from '
 import { audit } from '../../lib/audit';
 import { invalidate } from '../../lib/cache';
 import { db } from '../../lib/db';
-import { formatDateTime, formatPrice } from '../../lib/format';
+import { formatDateTime, formatPrice, parseAmount } from '../../lib/format';
 import { storeUpload, UploadError } from '../../lib/media';
-import { normalizeCode, PLACEMENTS } from '../../lib/promotions';
+import { normalizeCode, PLACEMENTS, PROMO_ZONES, promoCountries, promoZoneOf, type PromoZone } from '../../lib/promotions';
+import { adminScope } from '../../lib/admin-scope';
+import { type Currency } from '../../lib/countries';
 
 const me = Astro.locals.user!;
 const denied = deny(me, { catalog: ['update'] });
 if (denied) return denied;
 const errors: string[] = [];
+// Codes visibles et zones proposées : pays permis à ce membre de l'équipe (et sélecteur de pays).
+const scope = adminScope(me, Astro.cookies);
+const zones = (Object.keys(PROMO_ZONES) as PromoZone[]).filter((z) => promoCountries(PROMO_ZONES[z]).some((c) => scope.allowed.includes(c)));
 
 
 if (Astro.request.method === 'POST') {
@@ -29,20 +34,30 @@ if (Astro.request.method === 'POST') {
   if (action === 'code-save' || action === 'code-create') {
     const code = normalizeCode(str(form, 'code'));
     const kind = str(form, 'kind') === 'montant' ? 'montant' : 'pourcentage';
-    const value = int(form, 'value');
+    // Montants dans la monnaie de la zone choisie (cedis saisis avec décimales, enregistrés en pesewas).
+    const zone = zones.find((z) => z === str(form, 'zone')) ?? zones[0];
+    const currency = PROMO_ZONES[zone].currency as Currency;
+    const money = (name: string) => {
+      const n = parseAmount(str(form, name, 20), currency);
+      return n === undefined || Number.isNaN(n) ? null : n;
+    };
+    const value = kind === 'montant' ? money('value') : int(form, 'value');
     const values = {
       description: str(form, 'description', 200),
       kind,
       value: value ?? 0,
-      maxDiscount: int(form, 'maxDiscount'),
-      minSubtotal: int(form, 'minSubtotal') ?? 0,
+      currency,
+      countries: [...PROMO_ZONES[zone].countries],
+      maxDiscount: money('maxDiscount'),
+      minSubtotal: money('minSubtotal') ?? 0,
       startsAt: dateTime(form, 'startsAt'),
       endsAt: dateTime(form, 'endsAt'),
       usageLimit: int(form, 'usageLimit'),
       active: bool(form, 'active'),
     };
     if (!/^[A-Z0-9_-]{3,40}$/.test(code)) errors.push('Code invalide : 3 à 40 lettres, chiffres, tirets.');
-    if (!value || (kind === 'pourcentage' && value > 90)) errors.push('Valeur invalide (pourcentage entre 1 et 90, ou montant en FCFA).');
+    if (!zone) errors.push('Aucun pays permis pour créer un code.');
+    if (!value || (kind === 'pourcentage' && value > 90)) errors.push('Valeur invalide (pourcentage entre 1 et 90, ou montant positif).');
     if (values.startsAt && values.endsAt && values.endsAt <= values.startsAt) errors.push('La date de fin doit suivre la date de début.');
     if (!errors.length) {
       if (action === 'code-create') {
@@ -92,11 +107,13 @@ if (Astro.request.method === 'POST') {
 }
 
 const [codes, campaignList] = await Promise.all([
-  db.select().from(promoCodes).orderBy(desc(promoCodes.active), asc(promoCodes.code)),
+  db.select().from(promoCodes).orderBy(desc(promoCodes.active), asc(promoCodes.code)).then((rows) => rows.filter((c) => promoCountries(c).some((k) => scope.countries.includes(k)))),
   db.select().from(campaigns).orderBy(asc(campaigns.placement), asc(campaigns.position)),
 ]);
-const describe = (c: (typeof codes)[number]) =>
-  `${c.kind === 'pourcentage' ? `−${c.value} %` : `−${formatPrice(c.value)}`}${c.maxDiscount ? ` (max ${formatPrice(c.maxDiscount)})` : ''}${c.minSubtotal ? ` dès ${formatPrice(c.minSubtotal)}` : ''}`;
+const describe = (c: (typeof codes)[number]) => {
+  const money = (n: number) => formatPrice(n, c.currency as Currency);
+  return `${c.kind === 'pourcentage' ? `−${c.value} %` : `−${money(c.value)}`}${c.maxDiscount ? ` (max ${money(c.maxDiscount)})` : ''}${c.minSubtotal ? ` dès ${money(c.minSubtotal)}` : ''}`;
+};
 ---
 
 <AdminLayout title="Promotions">
@@ -113,13 +130,14 @@ const describe = (c: (typeof codes)[number]) =>
             <summary class="flex cursor-pointer list-none flex-wrap items-center gap-3">
               <strong class="font-mono text-brand-900">{c.code}</strong>
               <span class="text-sm">{describe(c)}</span>
+              <span class="badge badge-nouveau">{PROMO_ZONES[promoZoneOf(c)].label}</span>
               <span class="text-sm text-muted">· {c.usedCount}{c.usageLimit !== null ? ` / ${c.usageLimit}` : ''} utilisation(s)</span>
               {!c.active && <span class="badge badge-rupture">Inactif</span>}
               {c.endsAt && <span class="text-xs text-muted">jusqu'au {formatDateTime(c.endsAt)}</span>}
             </summary>
             <form method="post" class="mt-3 grid gap-3 sm:grid-cols-4">
               <input type="hidden" name="code" value={c.code} />
-              <Fields c={c} />
+              <Fields c={c} zones={zones.includes(promoZoneOf(c)) ? zones : [promoZoneOf(c), ...zones]} />
               <div class="flex gap-2 sm:col-span-4">
                 <button name="action" value="code-save" class="btn btn-primary btn-sm">Enregistrer</button>
                 <button name="action" value="code-delete" class="btn btn-ghost btn-sm text-danger" data-confirm="Supprimer ce code ?" formnovalidate>Supprimer</button>
@@ -133,7 +151,7 @@ const describe = (c: (typeof codes)[number]) =>
       <summary class="cursor-pointer font-semibold text-brand-700">+ Nouveau code promo</summary>
       <form method="post" class="mt-3 grid gap-3 sm:grid-cols-4">
         <label class="block"><span class="label">Code</span><input name="code" required class="input !py-2 uppercase" /></label>
-        <Fields />
+        <Fields zones={zones} />
         <div class="sm:col-span-4"><button name="action" value="code-create" class="btn btn-primary btn-sm">Créer</button></div>
       </form>
     </details>

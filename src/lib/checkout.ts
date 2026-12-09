@@ -113,11 +113,8 @@ export async function quote(input: {
   if (priceType) lines.forEach((line, i) => (line.unitPrice = typedPrice(variants[i], priceType.id)!));
 
   const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
-  // Codes promo : montants et minimums en FCFA, donc réservés aux pays en FCFA pour l'instant.
-  const promoCheck =
-    currency === 'XOF' || !input.promoCode
-      ? await checkPromo(input.promoCode, subtotal)
-      : { ok: false as const, message: 'Les codes promo ne sont pas encore disponibles dans ce pays.' };
+  // Code promo : accepté seulement dans les pays de sa monnaie (et de sa liste de pays).
+  const promoCheck = await checkPromo(input.promoCode, subtotal, country);
   const zones = activeZones(settings, country);
   const zone = zones.find((z) => z.id === input.zoneId);
   const totals = computeTotals(lines, {

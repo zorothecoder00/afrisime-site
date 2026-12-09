@@ -2,24 +2,38 @@
 // Champs d'un code promo (création et modification).
 import type { promoCodes } from '../../db/schema';
 import { toInputDateTime } from '../../lib/admin';
+import { amountInput } from '../../lib/format';
+import { PROMO_ZONES, promoZoneOf } from '../../lib/promotions';
+import type { Currency } from '../../lib/countries';
 
 interface Props {
   c?: typeof promoCodes.$inferSelect;
+  /** Zones proposées (celles des pays permis à ce membre de l'équipe). */
+  zones?: (keyof typeof PROMO_ZONES)[];
 }
-const { c } = Astro.props;
+const { c, zones = Object.keys(PROMO_ZONES) as (keyof typeof PROMO_ZONES)[] } = Astro.props;
+const zone = c ? promoZoneOf(c) : zones[0];
+const currency = (c?.currency ?? 'XOF') as Currency;
+const money = (v: number | null | undefined) => amountInput(v ?? undefined, currency);
 ---
 
-<label class="block sm:col-span-3"><span class="label">Description (affichée au client)</span><input name="description" value={c?.description ?? ''} maxlength="200" class="input !py-2" /></label>
+<label class="block sm:col-span-2">
+  <span class="label">Valable</span>
+  <select name="zone" class="input !py-2">
+    {zones.map((z) => <option value={z} selected={z === zone}>{PROMO_ZONES[z].label}</option>)}
+  </select>
+</label>
+<label class="block sm:col-span-2"><span class="label">Description (affichée au client)</span><input name="description" value={c?.description ?? ''} maxlength="200" class="input !py-2" /></label>
 <label class="block">
   <span class="label">Type</span>
   <select name="kind" class="input !py-2">
     <option value="pourcentage" selected={c?.kind !== 'montant'}>Pourcentage</option>
-    <option value="montant" selected={c?.kind === 'montant'}>Montant (FCFA)</option>
+    <option value="montant" selected={c?.kind === 'montant'}>Montant</option>
   </select>
 </label>
-<label class="block"><span class="label">Valeur</span><input name="value" value={c?.value ?? ''} required inputmode="numeric" class="input !py-2" /></label>
-<label class="block"><span class="label">Remise maximum (FCFA)</span><input name="maxDiscount" value={c?.maxDiscount ?? ''} inputmode="numeric" class="input !py-2" /></label>
-<label class="block"><span class="label">Achat minimum (FCFA)</span><input name="minSubtotal" value={c?.minSubtotal ?? ''} inputmode="numeric" class="input !py-2" /></label>
+<label class="block"><span class="label">Valeur <span class="font-normal text-muted">(% ou montant)</span></span><input name="value" value={c ? (c.kind === 'montant' ? money(c.value) : c.value) : ''} required inputmode="decimal" class="input !py-2" /></label>
+<label class="block"><span class="label">Remise maximum <span class="font-normal text-muted">(montant)</span></span><input name="maxDiscount" value={money(c?.maxDiscount)} inputmode="decimal" class="input !py-2" /></label>
+<label class="block"><span class="label">Achat minimum <span class="font-normal text-muted">(montant)</span></span><input name="minSubtotal" value={c?.minSubtotal ? money(c.minSubtotal) : ''} inputmode="decimal" class="input !py-2" /></label>
 <label class="block"><span class="label">Utilisations max.</span><input name="usageLimit" value={c?.usageLimit ?? ''} inputmode="numeric" class="input !py-2" placeholder="Illimité" /></label>
 <label class="block"><span class="label">Début</span><input type="datetime-local" name="startsAt" value={toInputDateTime(c?.startsAt)} class="input !py-2" /></label>
 <label class="block"><span class="label">Fin</span><input type="datetime-local" name="endsAt" value={toInputDateTime(c?.endsAt)} class="input !py-2" /></label>
