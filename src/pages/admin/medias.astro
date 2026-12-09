@@ -14,6 +14,7 @@ import { db } from '../../lib/db';
 import { formatDateTime } from '../../lib/format';
 import { imageUrl, storeUpload, UploadError } from '../../lib/media';
 import { can } from '../../lib/roles';
+import { partnerLogoUsage } from '../../lib/partner-logos';
 import { slideshowUsage } from '../../lib/slideshows';
 
 const me = Astro.locals.user!;
@@ -24,15 +25,16 @@ let uploaded = 0;
 
 /** Un média encore utilisé ne peut pas être supprimé (photo produit, couverture, logo, diaporama…). */
 async function usage(id: string) {
-  const [p, c, b, k, cp, sl] = await Promise.all([
+  const [p, c, b, k, cp, sl, pl] = await Promise.all([
     db.select({ n: count() }).from(products).where(sql`${products.imageIds} ? ${id}`),
     db.select({ n: count() }).from(contents).where(sql`${contents.coverId} = ${id} or ${contents.body} like ${`%/img/${id}%`}`),
     db.select({ n: count() }).from(brands).where(eq(brands.logoId, id)),
     db.select({ n: count() }).from(categories).where(eq(categories.imageId, id)),
     db.select({ n: count() }).from(campaigns).where(eq(campaigns.imageId, id)),
     slideshowUsage(id),
+    partnerLogoUsage(id),
   ]);
-  return p[0].n + c[0].n + b[0].n + k[0].n + cp[0].n + sl;
+  return p[0].n + c[0].n + b[0].n + k[0].n + cp[0].n + sl + pl;
 }
 
 if (Astro.request.method === 'POST') {

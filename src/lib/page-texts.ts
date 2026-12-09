@@ -302,6 +302,7 @@ export const DEFAULT_TEXTS = {
     consent: "J'accepte qu'AfriSime utilise ces informations pour étudier ma proposition et me recontacter.",
     submit: 'Envoyer ma proposition',
     success: 'Merci ! Votre proposition est transmise à notre équipe achats. Réponse sous 5 jours ouvrés.',
+    logosTitle: 'Ils nous font confiance',
   },
   faq: {
     seoDescription: 'Questions fréquentes sur AfriSime : commande en ligne, paiement, livraison à Lomé et au Togo, achats professionnels.',
@@ -628,6 +629,7 @@ export const TEXT_PAGES: Record<TextPage, { label: string; path: string; section
         { key: 'criteria', label: 'Critères', kind: 'lines', max: 160, hint: ONE_PER_LINE },
         { key: 'partnershipTypes', label: 'Choix « Type de partenariat »', kind: 'lines', max: 60, hint: ONE_PER_LINE },
       ]),
+      { title: 'Logos des partenaires', fields: [text('logosTitle', 'Titre de la section', 80, 'Les logos se gèrent dans la rubrique Logos partenaires.')] },
       seo,
     ],
   },

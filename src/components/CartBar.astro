@@ -1,19 +1,20 @@
 ---
-// Bande du panier, fixée en bas de l'écran (boutique) : nombre d'articles, total et accès au
-// panier. Masquée tant que le panier est vide ; mise à jour à chaque ajout.
+// Bande du panier, fixée en bas de l'écran (boutique, fiches produit) : toujours visible, avec
+// le nombre d'articles, le total et l'accès au panier. Mise à jour à chaque ajout ; placée
+// au-dessus du bandeau des cookies tant que celui-ci est affiché.
 import Icon from './ui/Icon.astro';
 ---
 
-<div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur" data-cart-bar hidden>
+<div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur" data-cart-bar>
   <div class="container-page flex items-center gap-3 py-3">
     <span class="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
       <Icon name="cart" size={20} />
     </span>
     <p class="min-w-0 flex-1 text-sm leading-tight">
-      <span class="block font-bold text-ink" data-cart-bar-count></span>
-      <span class="block text-muted">Total : <strong class="text-ink" data-cart-bar-total></strong></span>
+      <span class="block font-bold text-ink" data-cart-bar-count>Votre panier est vide</span>
+      <span class="block text-muted" data-cart-bar-total-line hidden>Total : <strong class="text-ink" data-cart-bar-total></strong></span>
     </p>
-    <a href="/commande" class="btn btn-secondary btn-sm hidden sm:inline-flex">Commander</a>
+    <a href="/commande" class="btn btn-secondary btn-sm hidden sm:inline-flex" data-cart-bar-checkout hidden>Commander</a>
     <a href="/panier" class="btn btn-primary btn-sm">Voir le panier</a>
   </div>
 </div>
@@ -23,15 +24,31 @@ import Icon from './ui/Icon.astro';
   import { cart } from '../scripts/cart';
 
   const bar = document.querySelector<HTMLElement>('[data-cart-bar]')!;
+  const consent = document.getElementById('consent-banner');
+  const totalLine = bar.querySelector<HTMLElement>('[data-cart-bar-total-line]')!;
+  const checkout = bar.querySelector<HTMLElement>('[data-cart-bar-checkout]')!;
+
   function render() {
     const count = cart.count();
-    bar.hidden = count === 0;
-    // Laisse la place à la bande en bas de page.
-    document.body.style.paddingBottom = count ? '4.5rem' : '';
-    bar.querySelector('[data-cart-bar-count]')!.textContent = `${count} article${count > 1 ? 's' : ''} dans votre panier`;
+    bar.querySelector('[data-cart-bar-count]')!.textContent = count
+      ? `${count} article${count > 1 ? 's' : ''} dans votre panier`
+      : 'Votre panier est vide';
+    totalLine.hidden = count === 0;
+    checkout.hidden = count === 0;
     bar.querySelector('[data-cart-bar-total]')!.textContent = formatPrice(cart.subtotal());
   }
+
+  // Au-dessus du bandeau des cookies quand il est affiché ; place réservée en bas de page.
+  function place() {
+    const offset = consent && !consent.hidden ? consent.offsetHeight : 0;
+    bar.style.bottom = `${offset}px`;
+    document.body.style.paddingBottom = `${bar.offsetHeight + offset}px`;
+  }
+
   document.addEventListener('afs:cart', render);
   window.addEventListener('storage', render);
+  window.addEventListener('resize', place);
+  if (consent) new MutationObserver(place).observe(consent, { attributes: true, attributeFilter: ['hidden'] });
   render();
+  place();
 </script>

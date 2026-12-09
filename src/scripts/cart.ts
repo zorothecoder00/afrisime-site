@@ -191,7 +191,8 @@ function toast(message: string, withLink = true) {
   link.className = 'underline';
   link.textContent = 'Voir le panier';
   // Au-dessus de la bande du panier quand elle est affichée (boutique).
-  el.style.bottom = document.querySelector('[data-cart-bar]:not([hidden])') ? '5.5rem' : '';
+  const bar = document.querySelector<HTMLElement>('[data-cart-bar]');
+  el.style.bottom = bar ? `${window.innerHeight - bar.getBoundingClientRect().top + 12}px` : '';
   if (withLink) el.replaceChildren(`${message} · `, link);
   else el.replaceChildren(message);
   el.style.opacity = '1';
