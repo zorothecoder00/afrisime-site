@@ -10,7 +10,7 @@ import { categoryPath, categoryTree, getCatalog, invalidateCatalog } from '../..
 import { keptImages, parseProductForm, PRODUCT_BADGES } from '../../../../lib/catalog-admin';
 import { db } from '../../../../lib/db';
 import { BADGE_LABELS, STATUS_LABELS } from '../../../../lib/format';
-import { imageUrl, storeUpload, uploadedImageIds, UploadError } from '../../../../lib/media';
+import { existingImageIds, imageUrl, storeUpload, uploadedImageIds, UploadError } from '../../../../lib/media';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry } from '../../../../lib/countries';
 import { amountInput, CURRENCY_LABEL } from '../../../../lib/format';
 import { listPriceTypes } from '../../../../lib/price-types';
@@ -43,7 +43,10 @@ if (Astro.request.method === 'POST') {
 
   const parsed = parseProductForm(form);
   errors = parsed.errors;
-  const imageIds = row ? keptImages(form, row.imageIds) : [];
+  // Photos listées : celles déjà enregistrées, et celles ajoutées lors d'un envoi refusé
+  // (formulaire réaffiché avec une erreur) qui n'étaient pas encore dans la fiche.
+  const listed = [...form.keys()].filter((k) => /^images\[\d+\]\[id\]$/.test(k)).map((k) => str(form, k, 40));
+  const imageIds = keptImages(form, [...(row?.imageIds ?? []), ...(await existingImageIds(listed))]);
   // Nouvelles photos : compressées en WebP, ajoutées à la suite.
   const alt = str(form, 'newImagesAlt', 300) || parsed.values.name;
   // Envoyées une à une par le navigateur avant l'enregistrement (identifiants seulement).

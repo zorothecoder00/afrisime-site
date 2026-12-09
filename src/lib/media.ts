@@ -146,7 +146,12 @@ export function imageUrl(id: string, size: 'full' | 'mini' = 'full') {
  * Ne garde que des images publiques existantes, dans l'ordre d'envoi, sans doublon.
  */
 export async function uploadedImageIds(form: FormData, field: string): Promise<string[]> {
-  const ids = [...new Set(form.getAll(`${field}Ids`).map(String).filter((id) => /^[\w-]{1,40}$/.test(id)))].slice(0, 100);
+  return existingImageIds(form.getAll(`${field}Ids`).map(String));
+}
+
+/** Identifiants d'images publiques existantes parmi `candidates` (ordre gardé, sans doublon). */
+export async function existingImageIds(candidates: string[]): Promise<string[]> {
+  const ids = [...new Set(candidates.filter((id) => /^[\w-]{1,40}$/.test(id)))].slice(0, 100);
   if (!ids.length) return [];
   const found = await db
     .select({ id: media.id })
