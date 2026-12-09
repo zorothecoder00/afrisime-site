@@ -8,6 +8,7 @@ import { getSettings } from '../lib/settings';
 import { getPageTexts } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
 import { renderRichText } from '../lib/markdown';
+import { renderInlineText } from '../lib/markdown';
 
 // Mot du dirigeant : modifiable dans le back-office (Paramètres › Mot du dirigeant).
 const { welcome } = await getSettings();
@@ -98,7 +99,7 @@ const values = t.values.map((v, i) => ({ ...v, icon: valueIcons[i] }));
         <h2 class="mt-2 text-3xl">{t.historyTitle}</h2>
       </div>
       <div class="space-y-4 text-lg leading-relaxed text-ink">
-        {history.map((p) => <p>{p}</p>)}
+        {history.map((p) => <p><Fragment set:html={renderInlineText(p)} /></p>)}
       </div>
     </div>
   </section>
@@ -109,11 +110,11 @@ const values = t.values.map((v, i) => ({ ...v, icon: valueIcons[i] }));
     <div class="container-page grid gap-6 md:grid-cols-2">
       <div class:list={['rounded-3xl border p-8 text-brand-950', cardTint(0)]}>
         <p class="eyebrow !text-brand-700">{t.visionLabel}</p>
-        <p class="mt-3 text-2xl font-bold leading-snug">{t.vision}</p>
+        <p class="mt-3 text-2xl font-bold leading-snug"><Fragment set:html={renderInlineText(t.vision)} /></p>
       </div>
       <div class:list={['rounded-3xl border p-8 text-brand-950', cardTint(1)]}>
         <p class="eyebrow !text-brand-700">{t.missionLabel}</p>
-        <p class="mt-3 text-2xl font-bold leading-snug">{t.mission}</p>
+        <p class="mt-3 text-2xl font-bold leading-snug"><Fragment set:html={renderInlineText(t.mission)} /></p>
       </div>
     </div>
   </section>
@@ -133,7 +134,7 @@ const values = t.values.map((v, i) => ({ ...v, icon: valueIcons[i] }));
       <div>
         <p class="eyebrow">{t.governanceEyebrow}</p>
         <h2 class="mt-2 text-3xl">{t.governanceTitle}</h2>
-        <p class="mt-4 text-muted">{t.governanceText}</p>
+        <p class="mt-4 text-muted"><Fragment set:html={renderInlineText(t.governanceText)} /></p>
       </div>
       <ul class="grid gap-3 sm:grid-cols-2">
         {t.governancePoles.map((p, i) => <li class:list={['card p-4 font-semibold text-brand-900', cardTint(i)]}>{p}</li>)}

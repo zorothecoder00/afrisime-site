@@ -172,3 +172,6 @@ html[data-sale-mode="gros"] [data-mode-price="gros"] { display: block; }
 .rich-text ins { text-decoration: underline; text-underline-offset: 3px; }
 .rich-text a { font-weight: 600; text-decoration: underline; }
 .rich-text blockquote { border-left: 4px solid var(--color-accent-500, #e9a23b); padding-left: 1em; font-style: italic; }
+/* Liens et souligné des textes mis en forme (y compris ceux de « Textes du site »). */
+.rich-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+ins { text-decoration: underline; text-underline-offset: 3px; }

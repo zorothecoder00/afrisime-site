@@ -9,6 +9,7 @@ import { imageUrl } from '../lib/media';
 import { getPageTexts } from '../lib/page-texts';
 import { listPublishedPartnerLogos } from '../lib/partner-logos';
 import { cardTint } from '../lib/tints';
+import { renderInlineText } from '../lib/markdown';
 
 // Textes modifiables dans le back-office (Textes du site › Partenaires). Ancres et icônes restent fixes.
 // Logos des partenaires : back-office › Logos partenaires.
@@ -46,7 +47,7 @@ const offers = t.offers.map((o, i) => ({ ...o, ...layout[i] }));
       <div>
         <p class="eyebrow">{t.formEyebrow}</p>
         <h2 class="mt-2 text-3xl">{t.formTitle}</h2>
-        <p class="mt-3 text-muted">{t.formText}</p>
+        <p class="mt-3 text-muted"><Fragment set:html={renderInlineText(t.formText)} /></p>
         <h3 class="mt-8 text-lg">{t.criteriaTitle}</h3>
         <ul class="mt-3 space-y-2 text-sm">
           {t.criteria.map((c) => <li class="flex gap-2"><Icon name="check" size={16} class="mt-0.5 shrink-0 text-brand-600" />{c}</li>)}
@@ -72,7 +73,7 @@ const offers = t.offers.map((o, i) => ({ ...o, ...layout[i] }));
         <div class="sm:col-span-2">
           <label class="flex items-start gap-2 text-sm">
             <input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" />
-            {t.consent}
+            <span><Fragment set:html={renderInlineText(t.consent)} /></span>
           </label>
           <p class="field-error" data-error-for="consent" hidden></p>
         </div>

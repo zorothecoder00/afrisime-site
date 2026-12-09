@@ -1,9 +1,10 @@
 // Barre d'outils de mise en forme des zones de texte du back-office, façon traitement de texte :
 // gras, italique, souligné, barré, intertitres, listes, citation, lien, et un aperçu du rendu.
-// S'applique à chaque <textarea data-rich> (data-rich="article" : intertitres et rendu des articles).
+// S'applique à chaque <textarea data-rich> (data-rich="article" : intertitres et rendu des articles ;
+// data-rich="inline" : textes des pages, sans liste ni citation).
 // Le texte reste enregistré en Markdown (src/lib/markdown.ts), affiché mis en forme sur le site.
 // Raccourcis : Ctrl+B (gras), Ctrl+I (italique), Ctrl+U (souligné), Ctrl+K (lien).
-import { renderMarkdown, renderRichText } from '../lib/markdown';
+import { renderInlineText, renderMarkdown, renderRichText } from '../lib/markdown';
 
 type Tool = {
   label: string;
@@ -12,6 +13,8 @@ type Tool = {
   style?: string;
   run: (area: HTMLTextAreaElement) => void;
   articleOnly?: boolean;
+  /** Outil de bloc (liste, citation, intertitre) : absent des textes de pages. */
+  block?: boolean;
 };
 
 /** Remplace la sélection en gardant l'historique d'annulation (Ctrl+Z) quand le navigateur le permet. */
@@ -67,11 +70,11 @@ const TOOLS: Tool[] = [
   { label: 'I', title: 'Italique (Ctrl+I)', style: 'font-style:italic;font-family:serif', run: wrap('*') },
   { label: 'S', title: 'Souligné (Ctrl+U)', style: 'text-decoration:underline', run: wrap('++') },
   { label: 'ab', title: 'Barré', style: 'text-decoration:line-through', run: wrap('~~') },
-  { label: 'T1', title: 'Intertitre', run: prefixLines(() => '## '), articleOnly: true },
-  { label: 'T2', title: 'Sous-intertitre', run: prefixLines(() => '### '), articleOnly: true },
-  { label: '•', title: 'Liste à puces', run: prefixLines(() => '- ') },
-  { label: '1.', title: 'Liste numérotée', run: prefixLines((i) => `${i + 1}. `) },
-  { label: '❝', title: 'Citation', run: prefixLines(() => '> ') },
+  { label: 'T1', title: 'Intertitre', run: prefixLines(() => '## '), articleOnly: true, block: true },
+  { label: 'T2', title: 'Sous-intertitre', run: prefixLines(() => '### '), articleOnly: true, block: true },
+  { label: '•', title: 'Liste à puces', run: prefixLines(() => '- '), block: true },
+  { label: '1.', title: 'Liste numérotée', run: prefixLines((i) => `${i + 1}. `), block: true },
+  { label: '❝', title: 'Citation', run: prefixLines(() => '> '), block: true },
   { label: '🔗', title: 'Lien (Ctrl+K)', run: link },
 ];
 
@@ -81,12 +84,13 @@ function enhance(area: HTMLTextAreaElement) {
   if (area.dataset.richReady) return;
   area.dataset.richReady = '1';
   const article = area.dataset.rich === 'article';
+  const inline = area.dataset.rich === 'inline';
 
   const bar = document.createElement('div');
   bar.className = 'mb-1 flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1';
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Mise en forme du texte');
-  for (const tool of TOOLS.filter((t) => article || !t.articleOnly)) {
+  for (const tool of TOOLS.filter((t) => (article || !t.articleOnly) && !(inline && t.block))) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = tool.label;
@@ -109,7 +113,8 @@ function enhance(area: HTMLTextAreaElement) {
   toggle.textContent = 'Aperçu';
   toggle.addEventListener('click', () => {
     const show = preview.hidden === true;
-    if (show) preview.innerHTML = (article ? renderMarkdown : renderRichText)(area.value) || '<p class="text-muted">Rien à afficher.</p>';
+    const render = article ? renderMarkdown : inline ? renderInlineText : renderRichText;
+    if (show) preview.innerHTML = render(area.value) || '<p class="text-muted">Rien à afficher.</p>';
     preview.hidden = !show;
     area.hidden = show;
     toggle.textContent = show ? 'Modifier' : 'Aperçu';

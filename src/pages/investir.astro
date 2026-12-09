@@ -6,6 +6,7 @@ import Field from '../components/ui/Field.astro';
 import Icon from '../components/ui/Icon.astro';
 import { getPageTexts } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
+import { renderInlineText } from '../lib/markdown';
 
 // Textes modifiables dans le back-office (Textes du site › Investir).
 const t = await getPageTexts('investir');
@@ -22,7 +23,7 @@ const t = await getPageTexts('investir');
   <section class="section bg-white">
     <div class="container-page max-w-3xl">
       <h2 class="text-3xl">{t.formTitle}</h2>
-      <p class="mt-3 text-muted">{t.formText}</p>
+      <p class="mt-3 text-muted"><Fragment set:html={renderInlineText(t.formText)} /></p>
       <form data-lead-form class:list={['card mt-8 grid gap-4 p-6 sm:grid-cols-2 sm:p-8', cardTint(0)]} data-success-message={t.success} novalidate>
         <input type="hidden" name="type" value="investisseur" />
         <input type="hidden" name="source" value="page-investir" />
@@ -33,7 +34,7 @@ const t = await getPageTexts('investir');
         <Field name="email" label="E-mail" type="email" autocomplete="email" />
         <Field name="need" label="Objet de votre demande" required textarea class="sm:col-span-2" />
         <div class="sm:col-span-2">
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" />{t.consent}</label>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" /><span><Fragment set:html={renderInlineText(t.consent)} /></span></label>
           <p class="field-error" data-error-for="consent" hidden></p>
         </div>
         <div class="sm:col-span-2">

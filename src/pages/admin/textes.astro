@@ -46,6 +46,8 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : '');
 const asLines = (v: unknown) => (Array.isArray(v) ? (v as string[]).join('\n') : '');
 const asItems = (v: unknown) => (Array.isArray(v) ? (v as Record<string, string>[]) : []);
 const rowsFor = (v: string) => Math.min(12, Math.max(2, Math.ceil(v.length / 90) + v.split('\n').length - 1));
+// Zones sans mise en forme : message affiché après l'envoi d'un formulaire (texte simple) et description Google.
+const PLAIN_FIELDS = ['success', 'seoDescription'];
 ---
 
 <AdminLayout title="Textes du site">
@@ -97,7 +99,7 @@ const rowsFor = (v: string) => Math.min(12, Math.max(2, Math.ceil(v.length / 90)
             ) : field.kind === 'textarea' ? (
               <label class="block">
                 <span class="label">{field.label}</span>
-                <textarea name={field.key} rows={rowsFor(asText(values[field.key]))} maxlength={field.max} class="input" placeholder={asText(defaults[field.key])}>{asText(values[field.key])}</textarea>
+                <textarea name={field.key} rows={rowsFor(asText(values[field.key]))} maxlength={field.max} class="input" placeholder={asText(defaults[field.key])} data-rich={PLAIN_FIELDS.includes(field.key) ? undefined : 'inline'}>{asText(values[field.key])}</textarea>
                 {field.hint && <span class="hint block">{field.hint}</span>}
               </label>
             ) : (

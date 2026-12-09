@@ -8,6 +8,7 @@ import { listPublishedJobs } from '../lib/jobs';
 import { getPageTexts } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
 import { renderRichText } from '../lib/markdown';
+import { renderInlineText } from '../lib/markdown';
 
 // Offres gérées dans le back-office (Offres d'emploi) ; textes dans Textes du site › Carrières.
 const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carrieres')]);
@@ -21,7 +22,7 @@ const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carriere
     <div class="container-page grid gap-10 lg:grid-cols-[1.5fr_1fr]">
       <div>
         <h2 class="text-2xl">{t.jobsTitle}</h2>
-        {jobs.length === 0 && <p class:list={['card mt-6 p-6 text-ink/75', cardTint(0)]}>{t.noJobs}</p>}
+        {jobs.length === 0 && <p class:list={['card mt-6 p-6 text-ink/75', cardTint(0)]}><Fragment set:html={renderInlineText(t.noJobs)} /></p>}
         <ul class="mt-6 space-y-3">
           {
             jobs.map((j, i) => (
@@ -49,7 +50,7 @@ const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carriere
   <section id="candidature" class="section scroll-mt-32 bg-white">
     <div class="container-page max-w-3xl">
       <h2 class="text-3xl">{t.formTitle}</h2>
-      <p class="mt-2 text-muted">{t.formText}</p>
+      <p class="mt-2 text-muted"><Fragment set:html={renderInlineText(t.formText)} /></p>
       <form data-lead-form class:list={['card mt-8 grid gap-4 p-6 sm:grid-cols-2 sm:p-8', cardTint(0)]} data-success-message={t.success} novalidate>
         <input type="hidden" name="type" value="candidature" />
         <input type="hidden" name="source" value="page-carrieres" />
@@ -61,7 +62,7 @@ const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carriere
         <Field name="lien" label="Lien vers votre CV / LinkedIn" type="url" />
         <Field name="need" label="Présentez-vous en quelques lignes" required textarea class="sm:col-span-2" />
         <div class="sm:col-span-2">
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" />{t.consent}</label>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" /><span><Fragment set:html={renderInlineText(t.consent)} /></span></label>
           <p class="field-error" data-error-for="consent" hidden></p>
         </div>
         <div class="sm:col-span-2">

@@ -13,6 +13,8 @@ function create(breaks: boolean) {
   const defaultLink = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const href = String(tokens[idx].attrGet('href') ?? '');
+    // Liens visibles partout où le texte est inséré (global.css › .rich-link).
+    tokens[idx].attrJoin('class', 'rich-link');
     if (/^https?:\/\//i.test(href)) {
       tokens[idx].attrSet('target', '_blank');
       tokens[idx].attrSet('rel', 'noopener noreferrer');
@@ -42,6 +44,14 @@ export function renderMarkdown(source: string): string {
 /** Texte mis en forme d'un champ du back-office autre qu'un article (retours à la ligne conservés). */
 export function renderRichText(source: string): string {
   return mdBreaks.render(source ?? '');
+}
+
+/**
+ * Texte d'une page mis en forme dans « Textes du site » : gras, italique, souligné, barré et liens,
+ * sans paragraphe ni liste (le texte s'insère dans la mise en page). Retours à la ligne conservés.
+ */
+export function renderInlineText(source: string): string {
+  return mdBreaks.renderInline(source ?? '');
 }
 
 /** Texte brut (pour les extraits et les données structurées). */

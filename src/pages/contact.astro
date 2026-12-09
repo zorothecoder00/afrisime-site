@@ -7,6 +7,7 @@ import Icon from '../components/ui/Icon.astro';
 import { contactLinks, getSettings } from '../lib/settings';
 import { DEFAULT_TEXTS, getPageTexts, safeMapUrl } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
+import { renderInlineText } from '../lib/markdown';
 const { contact } = await getSettings();
 const links = contactLinks(contact);
 
@@ -62,7 +63,7 @@ const mapSrc = safeMapUrl(t.mapUrl) ?? DEFAULT_TEXTS.contact.mapUrl;
         <div class="sm:col-span-2">
           <label class="flex items-start gap-2 text-sm">
             <input type="checkbox" name="consent" class="mt-1 size-4 accent-brand-700" />
-            {t.consent}
+            <span><Fragment set:html={renderInlineText(t.consent)} /></span>
           </label>
           <p class="field-error" data-error-for="consent" hidden></p>
         </div>
