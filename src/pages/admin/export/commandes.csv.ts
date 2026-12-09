@@ -1,6 +1,7 @@
 // Export CSV des commandes d'une période (tableur, comptabilité). Séparateur « ; » pour Excel en français.
 import type { APIRoute } from 'astro';
-import { desc, gte } from 'drizzle-orm';
+import { and, desc, gte, inArray } from 'drizzle-orm';
+import { adminScope } from '../../../lib/admin-scope';
 import { orders } from '../../../db/schema';
 import { audit } from '../../../lib/audit';
 import { db } from '../../../lib/db';
@@ -14,18 +15,23 @@ const cell = (value: unknown) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
-export const GET: APIRoute = async ({ locals, url, clientAddress }) => {
+/** Montant lisible dans le tableur : FCFA entiers, cedis avec deux décimales (enregistrés en pesewas). */
+const amount = (value: number, currency: string) => (currency === 'GHS' ? (value / 100).toFixed(2).replace('.', ',') : value);
+
+export const GET: APIRoute = async ({ locals, url, clientAddress, cookies }) => {
   if (!can(locals.user?.role, { order: ['read'] })) return new Response('Accès refusé.', { status: 403 });
   const days = Math.min(730, Math.max(1, Number(url.searchParams.get('periode')) || 30));
   const rows = await db
     .select()
     .from(orders)
-    .where(gte(orders.createdAt, new Date(Date.now() - days * 86_400_000)))
+    .where(and(gte(orders.createdAt, new Date(Date.now() - days * 86_400_000)), inArray(orders.country, adminScope(locals.user!, cookies).countries)))
     .orderBy(desc(orders.createdAt));
-  const header = ['Numéro', 'Date', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Ville', 'Livraison', 'Paiement', 'Type de prix', 'Payée le', 'Code promo', 'Sous-total', 'Remise', 'Frais de livraison', 'Total', 'Transmise ERP'];
+  const header = ['Numéro', 'Pays', 'Monnaie', 'Date', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Ville', 'Livraison', 'Paiement', 'Type de prix', 'Payée le', 'Code promo', 'Sous-total', 'Remise', 'Frais de livraison', 'Total', 'Transmise ERP'];
   const lines = rows.map((o) =>
     [
       o.number,
+      o.country,
+      o.currency,
       o.createdAt.toISOString(),
       ORDER_STATUS_LABELS[o.status],
       o.customer.name,
@@ -37,10 +43,10 @@ export const GET: APIRoute = async ({ locals, url, clientAddress }) => {
       o.priceTypeLabel ?? '',
       o.paidAt?.toISOString() ?? '',
       o.promoCode ?? '',
-      o.subtotal,
-      o.discount,
-      o.delivery,
-      o.total,
+      amount(o.subtotal, o.currency),
+      amount(o.discount, o.currency),
+      amount(o.delivery, o.currency),
+      amount(o.total, o.currency),
       o.erpSyncedAt ? 'oui' : 'non',
     ]
       .map(cell)

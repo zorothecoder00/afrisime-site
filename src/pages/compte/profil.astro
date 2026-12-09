@@ -23,7 +23,7 @@ if (Astro.request.method === 'POST') {
     accountType: form.get('accountType') === 'pro' ? 'pro' : 'particulier',
   };
   if (values.name.length < 2) errors.name = 'Indiquez votre nom.';
-  if (values.phone && !isValidPhone(values.phone)) errors.phone = 'Numéro de téléphone invalide.';
+  if (values.phone && !isValidPhone(values.phone, me.country ?? 'TG')) errors.phone = 'Numéro de téléphone invalide.';
   if (values.accountType === 'pro' && values.company.length < 2) errors.company = 'Indiquez le nom de votre entreprise.';
   if (!Object.keys(errors).length) {
     // Passer en compte pro déclenche une validation par un commercial ; revenir en particulier la retire.

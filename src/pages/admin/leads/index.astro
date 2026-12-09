@@ -7,6 +7,7 @@ import { LEAD_STATUS_LABELS, LEAD_TYPE_LABELS } from '../../../lib/format';
 import { listLeads } from '../../../lib/leads';
 import { can } from '../../../lib/roles';
 import { clean } from '../../../lib/validation';
+import { adminScope } from '../../../lib/admin-scope';
 
 export const prerender = false;
 
@@ -22,6 +23,7 @@ const q = clean(params.get('q'), 80);
 const page = Math.max(1, Number(params.get('page')) || 1);
 
 const { rows, total } = await listLeads({
+  countries: adminScope(me, Astro.cookies).countries,
   status: status in LEAD_STATUS_LABELS ? status : undefined,
   type: type in LEAD_TYPE_LABELS ? type : undefined,
   mine: mine ? me.id : undefined,

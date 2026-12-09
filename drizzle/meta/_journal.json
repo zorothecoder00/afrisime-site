@@ -43,6 +43,13 @@
       "when": 1796817788528,
       "tag": "0005_pays",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796827111613,
+      "tag": "0006_pays_equipe",
+      "breakpoints": true
     }
   ]
 }

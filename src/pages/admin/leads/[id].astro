@@ -9,6 +9,7 @@ import { formatDate, LEAD_STATUS_LABELS, LEAD_TYPE_LABELS } from '../../../lib/f
 import { assignableStaff, getLeadDetail, updateLead, type LeadStatus } from '../../../lib/leads';
 import { can } from '../../../lib/roles';
 import { clean } from '../../../lib/validation';
+import { adminScope, inScope } from '../../../lib/admin-scope';
 
 export const prerender = false;
 
@@ -19,6 +20,7 @@ const canUpdate = can(me.role, { lead: ['update'] });
 const id = Astro.params.id!;
 const [initial, staff] = await Promise.all([getLeadDetail(id), canUpdate ? assignableStaff() : []]);
 if (!initial) return new Response('Demande introuvable.', { status: 404 });
+if (!inScope(adminScope(me, Astro.cookies), initial.lead.country)) return new Response('Demande d’un pays qui ne vous est pas rattaché (ou masqué par le sélecteur de pays).', { status: 403 });
 
 let error = '';
 if (Astro.request.method === 'POST') {

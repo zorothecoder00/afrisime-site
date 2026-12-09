@@ -1,7 +1,7 @@
 ---
 // Tableau de bord du back-office. Accès : équipe AfriSime avec double authentification
 // (contrôlé par src/middleware.ts). Chaque bloc dépend des permissions du rôle.
-import { count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { cardTint } from '../../lib/tints';
 import AdminLayout from '../../components/AdminLayout.astro';
 import LeadsTable from '../../components/admin/LeadsTable.astro';
@@ -12,6 +12,8 @@ import { db } from '../../lib/db';
 import { formatPrice } from '../../lib/format';
 import { listLeads } from '../../lib/leads';
 import { can } from '../../lib/roles';
+import { adminScope } from '../../lib/admin-scope';
+import { formatAmounts } from '../../lib/format';
 
 export const prerender = false;
 
@@ -21,33 +23,50 @@ const canLeads = can(me.role, { lead: ['read'] });
 const canUsers = can(me.role, { user: ['list'] });
 
 const today = sql`${orders.createdAt} >= date_trunc('day', now())`;
+// Pays visibles (sélecteur du back-office, pays rattachés à ce membre de l'équipe).
+const scope = adminScope(me, Astro.cookies);
+const inOrders = inArray(orders.country, scope.countries);
+const inLeads = inArray(leads.country, scope.countries);
+const inUsers = inArray(users.country, scope.countries);
 
 const [orderStats, leadStats, userStats, recentOrders, recentLeads] = await Promise.all([
   canOrders
     ? db
         .select({
           today: sql<number>`count(*) filter (where ${today})`.mapWith(Number),
-          revenueToday: sql<number>`coalesce(sum(${orders.total}) filter (where ${today} and ${orders.status} <> 'annulee' and ${orders.currency} = 'XOF'), 0)`.mapWith(Number),
           notSynced: sql<number>`count(*) filter (where ${orders.erpSyncedAt} is null and ${orders.status} not in ('en-attente-paiement', 'a-valider', 'annulee'))`.mapWith(Number),
           toValidate: sql<number>`count(*) filter (where ${orders.status} = 'a-valider')`.mapWith(Number),
         })
         .from(orders)
+        .where(inOrders)
         .then((r) => r[0])
     : null,
-  canLeads ? db.select({ total: count() }).from(leads).where(eq(leads.status, 'nouveau')).then((r) => r[0]) : null,
-  canUsers ? db.select({ total: count() }).from(users).then((r) => r[0]) : null,
-  canOrders ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8) : [],
-  canLeads ? listLeads({ limit: 8 }).then((r) => r.rows) : [],
+  canLeads ? db.select({ total: count() }).from(leads).where(and(eq(leads.status, 'nouveau'), inLeads)).then((r) => r[0]) : null,
+  canUsers ? db.select({ total: count() }).from(users).where(inUsers).then((r) => r[0]) : null,
+  canOrders ? db.select().from(orders).where(inOrders).orderBy(desc(orders.createdAt)).limit(8) : [],
+  canLeads ? listLeads({ limit: 8, countries: scope.countries }).then((r) => r.rows) : [],
 ]);
+// Chiffre d'affaires du jour, par monnaie.
+const revenueToday = canOrders
+  ? Object.fromEntries(
+      (
+        await db
+          .select({ currency: orders.currency, value: sql<number>`coalesce(sum(${orders.total}), 0)`.mapWith(Number) })
+          .from(orders)
+          .where(and(inOrders, today, ne(orders.status, 'annulee')))
+          .groupBy(orders.currency)
+      ).map((r) => [r.currency, r.value]),
+    )
+  : {};
 
 const canPublish = can(me.role, { content: ['publish'] });
 const canPro = can(me.role, { pro: ['validate'] });
 const canCatalog = can(me.role, { catalog: ['read'] });
 const [toReview, prosPending, abandoned, month, catalogCounts] = await Promise.all([
   canPublish ? db.select({ total: count() }).from(contents).where(eq(contents.status, 'a-valider')).then((r) => r[0].total) : null,
-  canPro ? db.select({ total: count() }).from(users).where(eq(users.proStatus, 'en-attente')).then((r) => r[0].total) : null,
-  canOrders ? abandonedCarts(200).then((r) => r.length) : null,
-  canOrders ? commerceStats(new Date(Date.now() - 30 * 86_400_000)) : null,
+  canPro ? db.select({ total: count() }).from(users).where(and(eq(users.proStatus, 'en-attente'), inUsers)).then((r) => r[0].total) : null,
+  canOrders ? abandonedCarts(200, scope.countries).then((r) => r.length) : null,
+  canOrders ? commerceStats(new Date(Date.now() - 30 * 86_400_000), scope.countries) : null,
   canCatalog
     ? db
         .select({
@@ -61,10 +80,10 @@ const [toReview, prosPending, abandoned, month, catalogCounts] = await Promise.a
 
 const stats = [
   orderStats && { label: "Commandes aujourd'hui", value: String(orderStats.today), href: '/admin/commandes' },
-  orderStats && { label: "Chiffre d'affaires du jour", value: formatPrice(orderStats.revenueToday) },
+  orderStats && { label: "Chiffre d'affaires du jour", value: formatAmounts(revenueToday) },
   orderStats && orderStats.toValidate > 0 && { label: 'Commandes à valider (crédit…)', value: String(orderStats.toValidate), href: '/admin/commandes?statut=a-valider' },
-  month && { label: 'Ventes sur 30 jours', value: formatPrice(month.revenue), href: '/admin/rapports' },
-  month && { label: 'Panier moyen (30 j)', value: formatPrice(month.averageBasket), href: '/admin/rapports' },
+  month && { label: 'Ventes sur 30 jours', value: formatAmounts(month.revenue), href: '/admin/rapports' },
+  month && { label: 'Panier moyen (30 j)', value: formatAmounts(month.averageBasket), href: '/admin/rapports' },
   abandoned !== null && { label: 'Paniers abandonnés', value: String(abandoned), href: '/admin/rapports#t-paniers' },
   orderStats && { label: "Non transmises à l'ERP", value: String(orderStats.notSynced), href: '/admin/commandes?erp=attente' },
   leadStats && { label: 'Nouveaux leads', value: String(leadStats.total), href: '/admin/leads?statut=nouveau' },

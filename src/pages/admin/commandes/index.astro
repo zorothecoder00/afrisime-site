@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABELS } from '../../../lib/format';
 import { listOrders } from '../../../lib/orders';
 import { can } from '../../../lib/roles';
 import { clean } from '../../../lib/validation';
+import { adminScope } from '../../../lib/admin-scope';
 
 export const prerender = false;
 
@@ -19,7 +20,9 @@ const erpPending = params.get('erp') === 'attente';
 const q = clean(params.get('q'), 80);
 const page = Math.max(1, Number(params.get('page')) || 1);
 
+const scope = adminScope(Astro.locals.user!, Astro.cookies);
 const { rows, total } = await listOrders({
+  countries: scope.countries,
   status: status in ORDER_STATUS_LABELS ? status : undefined,
   erpPending,
   q: q || undefined,

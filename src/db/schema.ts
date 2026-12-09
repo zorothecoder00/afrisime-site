@@ -42,6 +42,10 @@ export const user = pgTable('user', {
   company: text('company'),
   /** Compte professionnel : aucun | en-attente | valide (validé par un commercial, donne accès aux prix pro). */
   proStatus: text('pro_status').notNull().default('aucun'),
+  /** Pays du client (boutique où il s'est inscrit, src/lib/countries.ts). */
+  country: text('country').notNull().default('TG'),
+  /** Équipe : pays dont elle voit les commandes, leads, clients et chiffres ; vide = tous les pays. */
+  countries: text('countries').array().notNull().default(sql`ARRAY[]::text[]`),
   // Plugin admin : rôle (voir src/lib/roles.ts) et bannissement
   role: text('role').notNull().default('client'),
   banned: boolean('banned').default(false),
@@ -205,6 +209,8 @@ export const leads = pgTable(
     id: text('id').primaryKey(),
     type: text('type').notNull(),
     source: text('source').notNull(),
+    /** Pays du visiteur au moment de la demande (src/lib/countries.ts). */
+    country: text('country').notNull().default('TG'),
     status: leadStatus('status').notNull().default('nouveau'),
     name: text('name').notNull(),
     phone: text('phone'),

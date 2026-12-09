@@ -9,8 +9,10 @@ export type LeadStatus = (typeof leads.$inferSelect)['status'];
 
 const assignee = alias(user, 'assignee');
 
-export async function listLeads(filters: { status?: string; type?: string; q?: string; mine?: string; limit?: number; offset?: number }) {
+export async function listLeads(filters: { status?: string; type?: string; q?: string; mine?: string; countries?: string[]; limit?: number; offset?: number }) {
   const where: SQL[] = [];
+  // Pays visibles par ce membre de l'équipe (src/lib/admin-scope.ts).
+  if (filters.countries) where.push(inArray(leads.country, filters.countries.length ? filters.countries : ['']));
   if (filters.status) where.push(eq(leads.status, filters.status as LeadStatus));
   if (filters.type) where.push(eq(leads.type, filters.type));
   if (filters.mine) where.push(eq(leads.assignedTo, filters.mine));
@@ -69,17 +71,17 @@ const OWNER_ROLE: Record<string, string> = {
 };
 
 /**
- * Attribution automatique (§9) : la demande va au membre du rôle concerné qui a le moins de
- * demandes en cours. Sans personne dans ce rôle, elle reste à attribuer.
+ * Attribution automatique (§9) : la demande va au membre du rôle concerné, rattaché au pays de la
+ * demande (ou à tous les pays), qui a le moins de demandes en cours. Sans personne, elle reste à attribuer.
  */
-export async function autoAssign(leadId: string, type: string) {
+export async function autoAssign(leadId: string, type: string, country = 'TG') {
   const role = OWNER_ROLE[type];
   if (!role) return null;
   const candidates = await db
     .select({ id: user.id, open: sql<number>`count(${leads.id}) filter (where ${leads.status} <> 'cloture')`.mapWith(Number) })
     .from(user)
     .leftJoin(leads, eq(leads.assignedTo, user.id))
-    .where(and(eq(user.role, role), or(isNull(user.banned), eq(user.banned, false))))
+    .where(and(eq(user.role, role), or(isNull(user.banned), eq(user.banned, false)), sql`(cardinality(${user.countries}) = 0 or ${country} = any(${user.countries}))`))
     .groupBy(user.id)
     .orderBy(asc(sql`2`), asc(user.createdAt))
     .limit(1);

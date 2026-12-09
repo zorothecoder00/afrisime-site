@@ -31,7 +31,7 @@ const { rows, empty = 'Aucune demande.', tint } = Astro.props;
           {rows.map((l) => (
             <tr class="hover:bg-brand-50">
               <td class="px-4 py-3">{formatDate(l.createdAt)}</td>
-              <td class="px-4 py-3 font-semibold">{LEAD_TYPE_LABELS[l.type as keyof typeof LEAD_TYPE_LABELS] ?? l.type}</td>
+              <td class="px-4 py-3 font-semibold">{LEAD_TYPE_LABELS[l.type as keyof typeof LEAD_TYPE_LABELS] ?? l.type} <span class="ml-1 text-xs font-bold text-muted">{l.country}</span></td>
               <td class="px-4 py-3">
                 <a href={`/admin/leads/${l.id}`} class="font-semibold text-brand-800 underline">
                   {l.company ? `${l.name} · ${l.company}` : l.name}

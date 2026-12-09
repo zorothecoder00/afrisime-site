@@ -12,6 +12,7 @@ import { notifyPasswordReset } from './notifications';
 import { ac, roles } from './roles';
 import { recordAuthFailure } from './security';
 import { SITE } from '../data/site';
+import { isCountry } from './countries';
 
 export const auth = betterAuth({
   appName: SITE.name,
@@ -34,6 +35,10 @@ export const auth = betterAuth({
       company: { type: 'string', required: false },
       // Attribué par un commercial dans le back-office, jamais par le client lui-même.
       proStatus: { type: 'string', required: false, defaultValue: 'aucun', input: false },
+      // Pays de la boutique où le client s'inscrit (envoyé par le formulaire, vérifié ci-dessous).
+      country: { type: 'string', required: false, defaultValue: 'TG' },
+      // Équipe : pays visibles dans le back-office (Clients & équipe) ; vide = tous.
+      countries: { type: 'string[]', required: false, defaultValue: [], input: false },
     },
   },
 
@@ -92,6 +97,7 @@ export const auth = betterAuth({
           data: {
             ...data,
             accountType: data.accountType === 'pro' ? 'pro' : 'particulier',
+            country: isCountry(data.country) ? data.country : 'TG',
             // Un compte pro est validé par un commercial avant d'accéder aux prix professionnels.
             proStatus: data.accountType === 'pro' ? 'en-attente' : 'aucun',
           },

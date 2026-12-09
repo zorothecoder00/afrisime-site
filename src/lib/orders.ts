@@ -217,8 +217,10 @@ export async function findOrderForTracking(number: string, phone: string) {
 }
 
 /** Liste filtrée pour le back-office (statut, commandes non transmises à l'ERP, recherche). */
-export async function listOrders(filters: { status?: string; erpPending?: boolean; q?: string; limit?: number; offset?: number }) {
+export async function listOrders(filters: { status?: string; erpPending?: boolean; q?: string; countries?: string[]; limit?: number; offset?: number }) {
   const where: SQL[] = [];
+  // Pays visibles par ce membre de l'équipe (src/lib/admin-scope.ts).
+  if (filters.countries) where.push(inArray(orders.country, filters.countries.length ? filters.countries : ['']));
   if (filters.status) where.push(eq(orders.status, filters.status as OrderStatus));
   if (filters.erpPending) where.push(isNull(orders.erpSyncedAt), notInArray(orders.status, NOT_DUE_STATUSES));
   if (filters.q) {

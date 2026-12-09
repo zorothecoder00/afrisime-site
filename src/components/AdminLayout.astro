@@ -2,6 +2,8 @@
 // Mise en page du back-office : barre d'en-tête et navigation selon les permissions du rôle.
 import Layout from '../layouts/Layout.astro';
 import { can, ROLE_LABELS, type RoleName } from '../lib/roles';
+import { adminScope } from '../lib/admin-scope';
+import { COUNTRIES } from '../lib/countries';
 
 interface Props {
   title: string;
@@ -11,6 +13,9 @@ interface Props {
 const { title, back } = Astro.props;
 const me = Astro.locals.user!;
 const path = Astro.url.pathname;
+// Pays affichés (sélecteur visible si plusieurs pays sont permis).
+const scope = adminScope(me, Astro.cookies);
+const returnTo = encodeURIComponent(Astro.url.pathname + Astro.url.search);
 
 const nav = [
   { label: 'Tableau de bord', href: '/admin', show: true },
@@ -43,6 +48,24 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
       <p class="text-xs font-bold uppercase tracking-[0.14em] text-brand-200">Back-office AfriSime</p>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm text-brand-100">
         <span><span class="font-semibold text-white">{me.name}</span> · {ROLE_LABELS[me.role as RoleName]}</span>
+        <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
+        {
+          scope.allowed.length > 1 ? (
+            <details class="relative">
+              <summary class="cursor-pointer list-none font-semibold hover:text-white [&::-webkit-details-marker]:hidden">
+                Pays : <span class="text-white">{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
+              </summary>
+              <ul class="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-line bg-white p-1 text-sm text-ink shadow-lg">
+                <li><a href={`/admin/pays?c=ALL&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', !scope.selected && 'font-bold text-brand-800']}>Tous mes pays</a></li>
+                {scope.allowed.map((c) => (
+                  <li><a href={`/admin/pays?c=${c}&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', scope.selected === c && 'font-bold text-brand-800']}>{COUNTRIES[c].name}</a></li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <span>Pays : <span class="font-semibold text-white">{COUNTRIES[scope.allowed[0]].name}</span></span>
+          )
+        }
         <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
         <a href="/compte/securite" class="font-semibold underline-offset-4 hover:text-white hover:underline">Mot de passe & 2FA</a>
         <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>

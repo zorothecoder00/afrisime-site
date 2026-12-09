@@ -3,7 +3,7 @@
 // et création des comptes de l'équipe (super administrateur).
 import { hashPassword } from 'better-auth/crypto';
 import { cardTint } from '../../lib/tints';
-import { and, count, desc, eq, ilike, like, ne, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, like, ne, or, type SQL } from 'drizzle-orm';
 import AdminLayout from '../../components/AdminLayout.astro';
 import Pagination from '../../components/admin/Pagination.astro';
 import { account, session, twoFactor, user as users, verification } from '../../db/schema';
@@ -13,6 +13,8 @@ import { db } from '../../lib/db';
 import { formatDate, PRO_STATUS_LABELS } from '../../lib/format';
 import { can, isStaff, ROLE_LABELS, roles, type RoleName } from '../../lib/roles';
 import { isValidEmail } from '../../lib/validation';
+import { adminScope, inScope } from '../../lib/admin-scope';
+import { COUNTRIES, COUNTRY_CODES, isCountry } from '../../lib/countries';
 
 const me = Astro.locals.user!;
 const canPro = can(me.role, { pro: ['validate'] });
@@ -21,6 +23,9 @@ const canBan = can(me.role, { user: ['ban'] });
 if (!canPro && !can(me.role, { user: ['list'] })) return new Response('Accès refusé.', { status: 403 });
 
 const PAGE_SIZE = 30;
+// Pays visibles : les clients sont filtrés par pays ; l'équipe reste toujours listée.
+const scope = adminScope(me, Astro.cookies);
+const formCountries = (form: FormData) => COUNTRY_CODES.filter((c) => form.getAll('countries').includes(c));
 const errors: string[] = [];
 let tempPassword = '';
 /** Nom du compte dont le mot de passe vient d'être réinitialisé (sinon : compte d'équipe créé). */
@@ -32,6 +37,7 @@ if (Astro.request.method === 'POST') {
   const action = str(form, 'action');
   const id = str(form, 'id', 80);
   const [target] = id ? await db.select().from(users).where(eq(users.id, id)).limit(1) : [];
+  if (target && !isStaff(target.role) && !inScope(scope, target.country)) return new Response('Compte d’un pays qui ne vous est pas rattaché.', { status: 403 });
 
   if (action === 'pro' && target) {
     if (!canPro) return new Response('Accès refusé.', { status: 403 });
@@ -103,6 +109,19 @@ if (Astro.request.method === 'POST') {
     }
   }
 
+  // Pays rattachés à un membre de l'équipe (aucun coché = tous les pays).
+  if (action === 'countries' && target) {
+    if (!canManage) return new Response('Accès refusé.', { status: 403 });
+    if (!isStaff(target.role)) errors.push('Seuls les comptes de l’équipe sont rattachés à des pays.');
+    else {
+      const countries = formCountries(form);
+      await db.update(users).set({ countries }).where(eq(users.id, target.id));
+      // Nouvelle portée dès la prochaine connexion : les sessions en cours sont fermées.
+      await db.delete(session).where(eq(session.userId, target.id));
+      await audit({ actorId: me.id, action: 'pays-equipe', target: target.id, details: { de: target.countries, vers: countries }, ipAddress: Astro.clientAddress });
+    }
+  }
+
   if (action === 'create-staff') {
     if (!canManage) return new Response('Accès refusé.', { status: 403 });
     const email = str(form, 'email', 160).toLowerCase();
@@ -116,7 +135,7 @@ if (Astro.request.method === 'POST') {
         tempPassword = newTempPassword();
         const newId = crypto.randomUUID();
         await db.transaction(async (tx) => {
-          await tx.insert(users).values({ id: newId, name, email, emailVerified: true, role });
+          await tx.insert(users).values({ id: newId, name, email, emailVerified: true, role, countries: formCountries(form) });
           await tx.insert(account).values({ id: crypto.randomUUID(), accountId: newId, providerId: 'credential', userId: newId, password: await hashPassword(tempPassword) });
         });
         await audit({ actorId: me.id, action: 'compte-equipe-cree', target: newId, details: { role }, ipAddress: Astro.clientAddress });
@@ -137,6 +156,7 @@ if (filtre === 'equipe') where.push(ne(users.role, 'client'));
 if (filtre === 'bloques') where.push(eq(users.banned, true));
 // Sans droit de gestion, un commercial ne voit que les comptes professionnels.
 if (!can(me.role, { user: ['list'] })) where.push(eq(users.accountType, 'pro'));
+where.push(or(ne(users.role, 'client'), inArray(users.country, scope.countries))!);
 if (q) {
   const term = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
   where.push(or(ilike(users.name, term), ilike(users.email, term), ilike(users.company, term), ilike(users.phone, term))!);
@@ -145,7 +165,7 @@ const condition = where.length ? and(...where) : undefined;
 const [list, [{ total }], [{ pending }]] = await Promise.all([
   db.select().from(users).where(condition).orderBy(desc(users.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
   db.select({ total: count() }).from(users).where(condition),
-  db.select({ pending: count() }).from(users).where(eq(users.proStatus, 'en-attente')),
+  db.select({ pending: count() }).from(users).where(and(eq(users.proStatus, 'en-attente'), inArray(users.country, scope.countries))),
 ]);
 const staffRoles = Object.keys(roles).filter((r) => r !== 'client') as RoleName[];
 const filters = [
@@ -196,6 +216,7 @@ const filters = [
               </p>
               <p class="text-sm text-muted">
                 {u.email} {u.phone && `· ${u.phone}`} {u.company && `· ${u.company}`} · inscrit le {formatDate(u.createdAt)}
+                {' · '}{isStaff(u.role) ? `Pays : ${u.countries.length ? u.countries.filter(isCountry).map((c) => COUNTRIES[c].name).join(', ') : 'tous'}` : COUNTRIES[isCountry(u.country) ? u.country : 'TG'].name}
               </p>
             </div>
             <span class="badge badge-nouveau">{isStaff(u.role) ? ROLE_LABELS[u.role as RoleName] : PRO_STATUS_LABELS[(u.accountType === 'pro' ? u.proStatus : 'aucun') as keyof typeof PRO_STATUS_LABELS]}</span>
@@ -233,6 +254,17 @@ const filters = [
                 <button class="btn btn-ghost btn-sm" data-confirm={`Réinitialiser la double authentification de ${u.name} ? Ses sessions seront fermées${isStaff(u.role) ? ' et une nouvelle clé lui sera demandée à la prochaine connexion' : ''}.`}>Réinitialiser la 2FA</button>
               </form>
             )}
+            {canManage && isStaff(u.role) && u.role !== 'super-admin' && (
+              <form method="post" class="flex flex-wrap items-center gap-2 text-xs">
+                <input type="hidden" name="action" value="countries" />
+                <input type="hidden" name="id" value={u.id} />
+                <span class="font-semibold">Pays :</span>
+                {COUNTRY_CODES.map((c) => (
+                  <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} checked={u.countries.includes(c)} />{COUNTRIES[c].name}</label>
+                ))}
+                <button class="btn btn-secondary btn-sm" data-confirm="Changer les pays de ce compte ? Ses sessions seront fermées.">Enregistrer</button>
+              </form>
+            )}
             {canBan && u.id !== me.id && (
               <form method="post">
                 <input type="hidden" name="action" value={u.banned ? 'unban' : 'ban'} />
@@ -258,6 +290,12 @@ const filters = [
           <span class="label">Rôle</span>
           <select name="role" class="input !py-2">{staffRoles.map((r) => <option value={r}>{ROLE_LABELS[r]}</option>)}</select>
         </label>
+        <fieldset class="flex flex-wrap items-center gap-3 text-sm sm:col-span-4">
+          <legend class="sr-only">Pays</legend>
+          <span class="font-semibold">Pays rattachés :</span>
+          {COUNTRY_CODES.map((c) => <label class="flex items-center gap-1.5"><input type="checkbox" name="countries" value={c} />{COUNTRIES[c].name}</label>)}
+          <span class="hint">Aucun coché : tous les pays. Le super administrateur voit toujours tous les pays.</span>
+        </fieldset>
         <button class="btn btn-primary btn-sm">Créer</button>
       </form>
     )

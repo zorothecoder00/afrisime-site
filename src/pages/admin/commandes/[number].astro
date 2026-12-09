@@ -14,6 +14,7 @@ import { can } from '../../../lib/roles';
 import { commerceOf, getSettings } from '../../../lib/settings';
 import { clean } from '../../../lib/validation';
 import { COUNTRIES, isCountry, type CountryCode, type Currency } from '../../../lib/countries';
+import { adminScope, inScope } from '../../../lib/admin-scope';
 
 const me = Astro.locals.user!;
 if (!can(me.role, { order: ['read'] })) return new Response('Accès refusé.', { status: 403 });
@@ -22,6 +23,7 @@ const canUpdate = can(me.role, { order: ['update'] });
 const number = Astro.params.number!;
 let detail = await getOrderDetail(number);
 if (!detail) return new Response('Commande introuvable.', { status: 404 });
+if (!inScope(adminScope(me, Astro.cookies), detail.row.country)) return new Response('Commande d’un pays qui ne vous est pas rattaché (ou masqué par le sélecteur de pays).', { status: 403 });
 
 let error = '';
 // Formulaires du back-office (même origine vérifiée par Astro : security.checkOrigin).

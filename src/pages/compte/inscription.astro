@@ -53,6 +53,7 @@ if (Astro.locals.user) return Astro.redirect('/compte');
   import { authClient } from '../../lib/auth-client';
   import { isValidEmail, isValidPhone } from '../../lib/validation';
   import { bindForm, errorMessage, goAfterLogin } from '../../scripts/auth-forms';
+  import { currentCountry } from '../../scripts/country';
 
   document.querySelectorAll<HTMLAnchorElement>('[data-keep-return]').forEach((a) => (a.search = location.search));
 
@@ -81,7 +82,7 @@ if (Astro.locals.user) return Astro.redirect('/compte');
     const checks: [string, string | null][] = [
       ['name', value('name').length < 2 ? 'Indiquez votre nom.' : null],
       ['company', isPro && value('company').length < 2 ? 'Indiquez la raison sociale.' : null],
-      ['phone', !isValidPhone(value('phone')) ? 'Numéro de téléphone invalide.' : null],
+      ['phone', !isValidPhone(value('phone'), currentCountry()) ? 'Numéro de téléphone invalide.' : null],
       ['email', !isValidEmail(value('email')) ? 'Adresse e-mail invalide.' : null],
       ['password', String(data.get('password') ?? '').length < 10 ? '10 caractères minimum.' : null],
       ['terms', !data.get('terms') ? 'Votre accord est nécessaire pour créer un compte.' : null],
@@ -99,6 +100,8 @@ if (Astro.locals.user) return Astro.redirect('/compte');
       password: String(data.get('password')),
       phone: value('phone'),
       accountType: isPro ? 'pro' : 'particulier',
+      // Pays de la boutique : le compte y est rattaché (filtre « Clients » du back-office).
+      country: currentCountry(),
       company: isPro ? value('company') : undefined,
     });
     if (error) return errorMessage(error);

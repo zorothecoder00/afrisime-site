@@ -63,7 +63,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
     if (!isValidEmail(email)) errors.email = 'Adresse e-mail invalide.';
   } else {
     if (name.length < 2) errors.name = 'Indiquez votre nom.';
-    if (!isValidPhone(phone)) errors.phone = 'Numéro de téléphone invalide.';
+    if (!isValidPhone(phone, locals.country)) errors.phone = 'Numéro de téléphone invalide.';
     if (email && !isValidEmail(email)) errors.email = 'Adresse e-mail invalide.';
     if (need.length < 5) errors.need = 'Décrivez brièvement votre besoin.';
   }
@@ -104,7 +104,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   };
 
   try {
-    await db.insert(leads).values({ ...lead, attachments, createdAt: new Date(lead.createdAt), userId: locals.user?.id ?? null });
+    await db.insert(leads).values({ ...lead, attachments, createdAt: new Date(lead.createdAt), userId: locals.user?.id ?? null, country: locals.country });
   } catch (err) {
     console.error(err);
     return json({ error: "Votre demande n'a pas pu être transmise. Réessayez ou appelez-nous." }, 500);
@@ -116,7 +116,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   } catch (err) {
     console.error(err);
   }
-  await autoAssign(lead.id, lead.type).catch(console.error);
+  await autoAssign(lead.id, lead.type, locals.country).catch(console.error);
   await notifyLeadReceived(lead).catch(console.error);
 
   return json({ ok: true, id: lead.id }, 201);

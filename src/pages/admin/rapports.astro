@@ -5,10 +5,12 @@ import AdminLayout from '../../components/AdminLayout.astro';
 import { cardTint } from '../../lib/tints';
 import { deny } from '../../lib/admin';
 import { getCatalog } from '../../lib/catalog';
-import { formatDate, formatDateTime, formatPrice, LEAD_STATUS_LABELS, LEAD_TYPE_LABELS } from '../../lib/format';
+import { LEAD_STATUS_LABELS, LEAD_TYPE_LABELS, formatAmounts, formatDate, formatDateTime, formatPrice } from '../../lib/format';
 import { abandonedCarts, commerceStats, leadStats, searchStats, unsyncedCounts, ABANDONED_AFTER_HOURS } from '../../lib/reports';
 import { can } from '../../lib/roles';
-import { getSettings } from '../../lib/settings';
+import { commerceOf, getSettings } from '../../lib/settings';
+import { adminScope } from '../../lib/admin-scope';
+import { isCountry, type CountryCode, type Currency } from '../../lib/countries';
 
 const me = Astro.locals.user!;
 const denied = deny(me, { report: ['read'] });
@@ -19,18 +21,21 @@ const period = (Astro.url.searchParams.get('periode') ?? '30') as keyof typeof p
 const days = Number(period in periods ? period : '30');
 const since = new Date(Date.now() - days * 86_400_000);
 const showOrders = can(me.role, { order: ['read'] });
+// Pays visibles (sélecteur du back-office) ; montants séparés par monnaie.
+const scope = adminScope(me, Astro.cookies);
 const showLeads = can(me.role, { lead: ['read'] });
 
 const [commerce, carts, leadsData, search, unsynced, catalog, settings] = await Promise.all([
-  showOrders ? commerceStats(since) : null,
-  showOrders ? abandonedCarts() : [],
-  showLeads ? leadStats(since) : null,
+  showOrders ? commerceStats(since, scope.countries) : null,
+  showOrders ? abandonedCarts(50, scope.countries) : [],
+  showLeads ? leadStats(since, scope.countries) : null,
   searchStats(since),
-  unsyncedCounts(),
+  unsyncedCounts(scope.countries),
   getCatalog({ includeUnpublished: true }),
   getSettings(),
 ]);
-const zoneLabel = (id: string) => settings.delivery.zones.find((z) => z.id === id)?.label ?? id;
+const zoneLabel = (id: string, country: string) =>
+  `${commerceOf(settings, (isCountry(country) ? country : 'TG') as CountryCode).delivery.zones.find((z) => z.id === id)?.label ?? id}${scope.countries.length > 1 ? ` (${country})` : ''}`;
 const catalogStats = {
   total: catalog.products.length,
   hidden: catalog.products.filter((p) => !p.data.published).length,
@@ -55,8 +60,8 @@ const catalogStats = {
         <ul class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
             ['Commandes', String(commerce.orders)],
-            ["Chiffre d'affaires", formatPrice(commerce.revenue)],
-            ['Panier moyen', formatPrice(commerce.averageBasket)],
+            ["Chiffre d'affaires", formatAmounts(commerce.revenue)],
+            ['Panier moyen', formatAmounts(commerce.averageBasket)],
             ['Clients distincts', String(commerce.customers)],
             ['Payées en ligne', String(commerce.paidOnline)],
             ['En attente de paiement', String(commerce.awaitingPayment)],
@@ -73,7 +78,7 @@ const catalogStats = {
               <thead class="text-left text-muted"><tr><th class="py-1">Article</th><th class="text-right">Qté</th><th class="text-right">CA</th></tr></thead>
               <tbody class="divide-y divide-line">
                 {commerce.topProducts.length === 0 && <tr><td colspan="3" class="py-2 text-muted">Aucune vente sur la période.</td></tr>}
-                {commerce.topProducts.map((p) => <tr><td class="py-1.5">{p.name}</td><td class="text-right">{p.quantity}</td><td class="text-right">{formatPrice(p.revenue)}</td></tr>)}
+                {commerce.topProducts.map((p) => <tr><td class="py-1.5">{p.name}</td><td class="text-right">{p.quantity}</td><td class="text-right">{formatPrice(p.revenue, p.currency as Currency)}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -82,13 +87,13 @@ const catalogStats = {
             <table class="mt-2 w-full text-sm">
               <thead class="text-left text-muted"><tr><th class="py-1">Jour</th><th class="text-right">Commandes</th><th class="text-right">CA</th></tr></thead>
               <tbody class="divide-y divide-line">
-                {commerce.byDay.slice(0, 31).map((d) => <tr><td class="py-1.5">{formatDate(new Date(d.day))}</td><td class="text-right">{d.orders}</td><td class="text-right">{formatPrice(d.revenue)}</td></tr>)}
+                {commerce.byDay.slice(0, 31).map((d) => <tr><td class="py-1.5">{formatDate(new Date(d.day))}</td><td class="text-right">{d.orders}</td><td class="text-right">{formatAmounts(d.revenue)}</td></tr>)}
               </tbody>
             </table>
           </div>
           <div class:list={['card p-4', cardTint(2)]}>
             <h3 class="text-base">Par mode de livraison</h3>
-            <ul class="mt-2 divide-y divide-line text-sm">{commerce.byZone.map((z) => <li class="flex justify-between py-1.5"><span>{zoneLabel(z.zone)}</span><strong>{z.orders}</strong></li>)}</ul>
+            <ul class="mt-2 divide-y divide-line text-sm">{commerce.byZone.map((z) => <li class="flex justify-between py-1.5"><span>{zoneLabel(z.zone, z.country)}</span><strong>{z.orders}</strong></li>)}</ul>
           </div>
           <div class:list={['card p-4', cardTint(3)]}>
             <h3 class="text-base">Synchronisation</h3>
@@ -116,7 +121,7 @@ const catalogStats = {
                 <tr>
                   <td class="px-4 py-2">{c.name}<span class="block text-muted">{c.phone ?? c.email}</span></td>
                   <td class="px-4 py-2">{c.count}</td>
-                  <td class="px-4 py-2 font-semibold">{formatPrice(c.value)}</td>
+                  <td class="px-4 py-2 font-semibold">{formatPrice(c.value, c.currency)}</td>
                   <td class="px-4 py-2">{formatDateTime(c.updatedAt)}</td>
                 </tr>
               ))}

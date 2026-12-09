@@ -13,6 +13,12 @@ export function formatPrice(value: number, currency: Currency = 'XOF'): string {
   return `${fcfa.format(value).replace(/ /g, ' ')} FCFA`;
 }
 
+/** Montants de plusieurs monnaies (rapports) : « 12 500 FCFA · 25,00 GH₵ » ; « 0 FCFA » si aucun. */
+export function formatAmounts(amounts: Partial<Record<Currency, number>>): string {
+  const parts = (['XOF', 'GHS'] as Currency[]).filter((c) => amounts[c]).map((c) => formatPrice(amounts[c]!, c));
+  return parts.length ? parts.join(' · ') : formatPrice(0);
+}
+
 /** Symbole de la monnaie, pour les libellés (« Prix (FCFA) »). */
 export const CURRENCY_LABEL: Record<Currency, string> = { XOF: 'FCFA', GHS: 'GH₵' };
 

@@ -91,7 +91,10 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
   - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
 - **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵), transmis à l'ERP.
 - **Codes promo** : réservés aux pays en FCFA (Togo, Bénin) pour l'instant.
-- **Tableau de bord et Rapports** : les montants ne comptent que les commandes en FCFA (les cedis ne s'additionnent pas aux FCFA). Rapports séparés par pays et équipe rattachée à ses pays : prochaine étape.
+- **Équipe rattachée à ses pays** : dans **Clients & équipe**, chaque membre de l'équipe a des cases *Pays* (à la création ou sur sa ligne) ; aucune cochée = tous les pays. Il ne voit alors que les **commandes**, **leads**, **clients**, **paniers abandonnés** et **chiffres** de ses pays ; une fiche d'un autre pays lui est refusée. Le super administrateur voit toujours tous les pays. Changer les pays d'un compte ferme ses sessions.
+- **Sélecteur de pays du back-office** (en haut, à côté du nom) : pour qui a plusieurs pays, « Tous mes pays » ou un seul pays ; le choix est mémorisé et s'applique à toutes les rubriques (commandes, export CSV, leads, clients, tableau de bord, rapports).
+- **Tableau de bord et Rapports** : montants séparés par monnaie (« 12 500 FCFA · 50,00 GH₵ ») ; meilleures ventes, ventes par jour et paniers abandonnés dans la monnaie du pays. L'export CSV des commandes a les colonnes *Pays* et *Monnaie* (cedis avec deux décimales).
+- **Leads et clients** : le pays du visiteur est enregistré avec chaque demande et chaque compte créé (code TG / BJ / GH dans les listes). Les leads sont attribués automatiquement à un membre de l'équipe rattaché à leur pays (ou à tous les pays).
 
 ## 6. Promotions
 
