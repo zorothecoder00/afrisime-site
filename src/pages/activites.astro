@@ -5,6 +5,7 @@ import Slideshow from '../components/Slideshow.astro';
 import Icon, { type IconName } from '../components/ui/Icon.astro';
 import { getPageTexts, splitLines } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
+import { renderInlineText } from '../lib/markdown';
 
 // Textes modifiables dans le back-office (Textes du site › Activités). Ancres, icônes et liens restent fixes.
 const t = await getPageTexts('activites');
@@ -31,7 +32,7 @@ const activities = t.activities.map((a, i) => ({ ...a, ...layout[i] }));
             </span>
             <div>
               <h2 class="text-2xl">{a.title}</h2>
-              <p class="mt-2 max-w-2xl text-muted">{a.text}</p>
+              <p class="mt-2 max-w-2xl text-muted"><Fragment set:html={renderInlineText(a.text)} /></p>
               <ul class="mt-4 flex flex-wrap gap-2">
                 {splitLines(a.points).map((p) => <li class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-800">{p}</li>)}
               </ul>

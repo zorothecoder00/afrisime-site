@@ -80,7 +80,7 @@ const PLAIN_FIELDS = ['success', 'seoDescription'];
                         <label class="block">
                           <span class="label !text-xs">{sub.label}</span>
                           {sub.max > 100 ? (
-                            <textarea name={`${field.key}.${i}.${sub.key}`} rows={sub.max > 300 ? 4 : 2} maxlength={sub.max} class="input" placeholder={asItems(defaults[field.key])[i]?.[sub.key]}>{item[sub.key]}</textarea>
+                            <textarea name={`${field.key}.${i}.${sub.key}`} rows={sub.max > 300 ? 4 : 2} maxlength={sub.max} class="input" placeholder={asItems(defaults[field.key])[i]?.[sub.key]} data-rich={sub.key === 'text' ? 'inline' : undefined}>{item[sub.key]}</textarea>
                           ) : (
                             <input name={`${field.key}.${i}.${sub.key}`} value={item[sub.key]} maxlength={sub.max} class="input !py-2" placeholder={asItems(defaults[field.key])[i]?.[sub.key]} />
                           )}

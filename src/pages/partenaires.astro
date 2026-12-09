@@ -33,7 +33,7 @@ const offers = t.offers.map((o, i) => ({ ...o, ...layout[i] }));
           <article id={o.id} class:list={['card p-6', cardTint(i)]}>
             <Icon name={o.icon} size={28} class="text-brand-600" />
             <h2 class="mt-4 text-xl">{o.title}</h2>
-            <p class="mt-2 text-sm text-muted">{o.text}</p>
+            <p class="mt-2 text-sm text-muted"><Fragment set:html={renderInlineText(o.text)} /></p>
           </article>
         ))
       }

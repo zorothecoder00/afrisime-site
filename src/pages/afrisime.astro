@@ -124,7 +124,7 @@ const values = t.values.map((v, i) => ({ ...v, icon: valueIcons[i] }));
       <p class="eyebrow">{t.valuesEyebrow}</p>
       <h2 class="mt-2 text-3xl">{t.valuesTitle}</h2>
       <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {values.map((v, i) => <li class:list={['card p-6', cardTint(i)]}><Icon name={v.icon} size={28} class="text-brand-600" /><h3 class="mt-4 text-lg">{v.title}</h3><p class="mt-1 text-sm text-muted">{v.text}</p></li>)}
+        {values.map((v, i) => <li class:list={['card p-6', cardTint(i)]}><Icon name={v.icon} size={28} class="text-brand-600" /><h3 class="mt-4 text-lg">{v.title}</h3><p class="mt-1 text-sm text-muted"><Fragment set:html={renderInlineText(v.text)} /></p></li>)}
       </ul>
     </div>
   </section>
@@ -147,7 +147,7 @@ const values = t.values.map((v, i) => ({ ...v, icon: valueIcons[i] }));
       <p class="eyebrow">{t.commitmentsEyebrow}</p>
       <h2 class="mt-2 text-3xl">{t.commitmentsTitle}</h2>
       <ul class="mt-8 grid gap-4 md:grid-cols-2">
-        {t.commitments.map((c, i) => <li class:list={['card p-6', cardTint(i)]}><h3 class="text-lg">{c.title}</h3><p class="mt-1 text-muted">{c.text}</p></li>)}
+        {t.commitments.map((c, i) => <li class:list={['card p-6', cardTint(i)]}><h3 class="text-lg">{c.title}</h3><p class="mt-1 text-muted"><Fragment set:html={renderInlineText(c.text)} /></p></li>)}
       </ul>
       <div class="mt-10 flex flex-col gap-3 sm:flex-row">
         <a href="/investir" class="btn btn-primary">{t.ctaInvest}</a>

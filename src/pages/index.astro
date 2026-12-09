@@ -249,7 +249,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
               </span>
               <div>
                 <h3 class="text-lg">{r.title}</h3>
-                <p class="mt-1 text-sm text-muted">{r.text}</p>
+                <p class="mt-1 text-sm text-muted"><Fragment set:html={renderInlineText(r.text)} /></p>
               </div>
             </li>
           ))
@@ -275,7 +275,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
             <li class:list={['rounded-2xl border p-6', cardTint(i)]}>
               <Icon name={s.icon} size={28} class="text-brand-700" />
               <h3 class="mt-4 text-lg">{s.title}</h3>
-              <p class="mt-1 text-sm text-ink/75">{s.text}</p>
+              <p class="mt-1 text-sm text-ink/75"><Fragment set:html={renderInlineText(s.text)} /></p>
             </li>
           ))
         }
@@ -342,15 +342,15 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
           <h2 class="text-3xl">{t.helpTitle}</h2>
         </div>
         <a href="/boutique" class:list={['card flex items-center justify-between gap-4 p-6 hover:!border-brand-600', cardTint(0)]}>
-          <span><strong class="block text-lg text-brand-900">{t.helpCards[0].title}</strong><span class="text-sm text-muted">{t.helpCards[0].text}</span></span>
+          <span><strong class="block text-lg text-brand-900">{t.helpCards[0].title}</strong><span class="text-sm text-muted"><Fragment set:html={renderInlineText(t.helpCards[0].text)} /></span></span>
           <Icon name="cart" size={28} class="text-brand-600" />
         </a>
         <a href="/b2b#devis" class:list={['card flex items-center justify-between gap-4 p-6 hover:!border-brand-600', cardTint(1)]}>
-          <span><strong class="block text-lg text-brand-900">{t.helpCards[1].title}</strong><span class="text-sm text-muted">{t.helpCards[1].text}</span></span>
+          <span><strong class="block text-lg text-brand-900">{t.helpCards[1].title}</strong><span class="text-sm text-muted"><Fragment set:html={renderInlineText(t.helpCards[1].text)} /></span></span>
           <Icon name="chart" size={28} class="text-brand-600" />
         </a>
         <a href="/partenaires" class:list={['card flex items-center justify-between gap-4 p-6 hover:!border-brand-600', cardTint(2)]}>
-          <span><strong class="block text-lg text-brand-900">{t.helpCards[2].title}</strong><span class="text-sm text-muted">{t.helpCards[2].text}</span></span>
+          <span><strong class="block text-lg text-brand-900">{t.helpCards[2].title}</strong><span class="text-sm text-muted"><Fragment set:html={renderInlineText(t.helpCards[2].text)} /></span></span>
           <Icon name="handshake" size={28} class="text-brand-600" />
         </a>
       </div>
