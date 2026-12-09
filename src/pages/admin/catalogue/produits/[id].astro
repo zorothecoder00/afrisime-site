@@ -102,9 +102,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
   {ok && <p class="alert alert-success mb-4">Produit enregistré. Il est visible sur le site d'ici une minute. {row && draft.published && <a href={`/boutique/${draft.slug}`} class="font-bold underline" target="_blank">Voir la fiche</a>}</p>}
   {Object.keys(errors).length > 0 && <div class="alert alert-error mb-4" role="alert"><p class="font-bold">Enregistrement impossible :</p><ul class="mt-1 list-disc pl-5">{Object.values(errors).map((e) => <li>{e}</li>)}</ul></div>}
 
-  <form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-[1fr_340px]" data-product-editor>
+  <form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]" data-product-editor>
     <fieldset disabled={!canEdit} class="contents">
-      <div class="space-y-6">
+      <div class="min-w-0 space-y-6">
         <section class:list={['card grid gap-4 p-5 sm:grid-cols-2', cardTint(0)]}>
           <h2 class="text-lg sm:col-span-2">Identité</h2>
           <label class="block sm:col-span-2"><span class="label">Nom</span><input name="name" required maxlength="160" class="input" value={draft.name} data-slug-source /></label>
@@ -164,7 +164,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
               <tbody data-rows="variants">
                 {variants.map((v, i) => (
                   <tr data-row>
-                    <td class="p-1"><input name={`variants[${i}][label]`} value={v.label} class="input !py-2" placeholder="Sac 25 kg" /></td>
+                    <td class="min-w-40 p-1"><input name={`variants[${i}][label]`} value={v.label} class="input !py-2" placeholder="Sac 25 kg" /></td>
                     <td class="p-1"><input name={`variants[${i}][id]`} value={v.id} class="input !py-2" placeholder="25kg" /></td>
                     <td class="p-1"><input name={`variants[${i}][price]`} value={v.price || ''} inputmode="numeric" class="input !py-2" /></td>
                     <td class="p-1"><input name={`variants[${i}][compareAtPrice]`} value={v.compareAtPrice ?? ''} inputmode="numeric" class="input !py-2" /></td>

@@ -245,7 +245,7 @@ for (const f of p.features) {
                       <span class="block text-xs text-muted">{v.label}</span>
                       <span class="block text-lg font-extrabold leading-tight text-ink sm:text-xl" data-tier-price>{formatPrice(v.price)}</span>
                       {discount(v) > 0 && (
-                        <span class="block text-xs text-danger">
+                        <span class="block text-xs text-danger" data-unit-only>
                           −{discount(v)} % <s class="text-muted">{formatPrice(v.compareAtPrice!)}</s>
                         </span>
                       )}
@@ -259,10 +259,10 @@ for (const f of p.features) {
                   <s class="text-sm text-muted" data-compare-display hidden={!defaultVariant.compareAtPrice}>
                     {defaultVariant.compareAtPrice ? formatPrice(defaultVariant.compareAtPrice) : ''}
                   </s>
-                  {p.variants.length > 1 && <span class="text-xs text-muted">(de {priceRange})</span>}
+                  {p.variants.length > 1 && <span class="text-xs text-muted" data-unit-only>(de {priceRange})</span>}
                 </p>
                 {bestDiscount > 0 && (
-                  <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger">
+                  <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger" data-unit-only>
                     <Icon name="tag" size={14} />Jusqu'à −{bestDiscount} % sur ce produit
                   </p>
                 )}
@@ -591,6 +591,8 @@ for (const f of p.features) {
       qtyHint.textContent = parts.length ? `Quantité par commande : ${parts.join(', ')}${mode === 'carton' ? ' cartons' : ''}.` : '';
     }
     form.querySelectorAll<HTMLButtonElement>('[data-add-to-cart]').forEach((b) => (b.disabled = !offer));
+    // Remises (prix barrés) et fourchette des prix à l'unité : masquées au carton et en gros.
+    form.querySelectorAll<HTMLElement>('[data-unit-only]').forEach((el) => (el.hidden = mode !== 'unite'));
     if (weightEl) weightEl.textContent = `${input.dataset.weight} kg`;
     if (labelEl) labelEl.textContent = input.dataset.label ?? '';
     document.querySelectorAll<HTMLElement>('[data-tier]').forEach((t) => {
