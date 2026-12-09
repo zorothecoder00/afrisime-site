@@ -4,7 +4,7 @@ import PageHero from '../components/PageHero.astro';
 import Slideshow from '../components/Slideshow.astro';
 import { imageUrl } from '../lib/media';
 import { getPageTexts } from '../lib/page-texts';
-import { listPublishedProjects, type ProjectKind } from '../lib/projects';
+import { listPublishedProjects, type ProjectKind, type ProjectStatus } from '../lib/projects';
 import { cardTint } from '../lib/tints';
 import { plainText } from '../lib/markdown';
 import { renderInlineText } from '../lib/markdown';
@@ -18,6 +18,16 @@ const sections: { kind: ProjectKind; id: string; title: string }[] = [
 ];
 const statusLabel = { 'a-venir': t.statusUpcoming, 'en-cours': t.statusOngoing, termine: t.statusDone };
 const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire', termine: 'badge-sur-commande' } as const;
+// Classement : en cours, puis à venir, puis terminés (l'ordre du back-office départage).
+const STATUS_ORDER: ProjectStatus[] = ['en-cours', 'a-venir', 'termine'];
+const sorted = [...projects].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+// Filtres par statut (côté navigateur, reflétés dans l'adresse : /programmes?statut=en-cours).
+const filters = [
+  { id: '', label: 'Tous', count: projects.length },
+  { id: 'en-cours', label: 'En cours', count: projects.filter((p) => p.status === 'en-cours').length },
+  { id: 'a-venir', label: 'À venir', count: projects.filter((p) => p.status === 'a-venir').length },
+  { id: 'termine', label: 'Terminés', count: projects.filter((p) => p.status === 'termine').length },
+];
 ---
 
 <Layout title="Programmes & Projets" description={t.seoDescription}>
@@ -34,16 +44,32 @@ const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire',
   }
 
   {
+    projects.length > 0 && (
+      <div class="container-page pt-10 sm:pt-14">
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrer par statut" data-status-filters>
+          <span class="mr-1 text-sm font-bold text-ink">Afficher :</span>
+          {filters.map((f) => (
+            <button type="button" class="chip" data-status-filter={f.id} aria-pressed={f.id === '' ? 'true' : 'false'} disabled={f.id !== '' && f.count === 0}>
+              {f.label} <span class="text-xs opacity-70">({f.count})</span>
+            </button>
+          ))}
+        </div>
+        <p class="card mt-6 p-6 text-muted" data-status-empty hidden>Aucun programme ni projet dans cette catégorie pour le moment.</p>
+      </div>
+    )
+  }
+
+  {
     sections.map((s) => {
-      const items = projects.filter((p) => p.kind === s.kind);
+      const items = sorted.filter((p) => p.kind === s.kind);
       return (
         items.length > 0 && (
-          <section id={s.id} class="section scroll-mt-32 even:bg-white">
+          <section id={s.id} class="section scroll-mt-32 even:bg-white" data-project-section>
             <div class="container-page">
               <h2 class="text-3xl">{s.title}</h2>
               <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {items.map((p, i) => (
-                  <article class:list={['card relative flex flex-col overflow-hidden', cardTint(i)]}>
+                  <article class:list={['card relative flex flex-col overflow-hidden', cardTint(i)]} data-status={p.status}>
                     {p.imageId && <img src={imageUrl(p.imageId)} alt="" loading="lazy" class="aspect-[16/9] w-full object-cover" />}
                     <div class="flex flex-1 flex-col p-6">
                       <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -70,3 +96,47 @@ const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire',
 
   <Slideshow placement="programmes" class="section" />
 </Layout>
+
+<style>
+  @reference "../styles/global.css";
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-brand-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line;
+  }
+  .chip[aria-pressed='true'] {
+    @apply border-brand-800 bg-brand-900 text-white;
+  }
+</style>
+
+<script>
+  // Filtre En cours / À venir / Terminés : masque les autres cartes, et les sections devenues vides.
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-status-filter]')];
+  const sections = [...document.querySelectorAll<HTMLElement>('[data-project-section]')];
+  const empty = document.querySelector<HTMLElement>('[data-status-empty]');
+
+  function apply(status: string) {
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.statusFilter === status)));
+    let shown = 0;
+    for (const section of sections) {
+      const cards = [...section.querySelectorAll<HTMLElement>('[data-status]')];
+      cards.forEach((c) => (c.hidden = !!status && c.dataset.status !== status));
+      const visible = cards.filter((c) => !c.hidden).length;
+      section.hidden = visible === 0;
+      shown += visible;
+    }
+    if (empty) empty.hidden = shown > 0;
+  }
+
+  buttons.forEach((b) =>
+    b.addEventListener('click', () => {
+      const status = b.dataset.statusFilter ?? '';
+      const url = new URL(location.href);
+      if (status) url.searchParams.set('statut', status);
+      else url.searchParams.delete('statut');
+      history.replaceState(null, '', url);
+      apply(status);
+    }),
+  );
+
+  const initial = new URLSearchParams(location.search).get('statut') ?? '';
+  apply(buttons.some((b) => b.dataset.statusFilter === initial) ? initial : '');
+</script>
