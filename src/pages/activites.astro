@@ -19,7 +19,7 @@ const activities = t.activities.map((a, i) => ({ ...a, ...layout[i] }));
 ---
 
 <Layout title="Nos activités" description={t.seoDescription}>
-  <PageHero eyebrow={t.heroEyebrow} title={t.heroTitle} intro={t.heroText} breadcrumbs={[{ label: 'Activités' }]} media="entete-activites" />
+  <PageHero dark eyebrow={t.heroEyebrow} title={t.heroTitle} intro={t.heroText} breadcrumbs={[{ label: 'Activités' }]} media="entete-activites" />
   <Slideshow placement="activites" class="pt-10 sm:pt-14" />
   <section class="section">
     <div class="container-page space-y-6">

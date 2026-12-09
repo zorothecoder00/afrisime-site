@@ -23,10 +23,10 @@ const segments = t.segments.map((s, i) => ({ ...s, ...layout[i] }));
 ---
 
 <Layout title="Solutions B2B" description={t.seoDescription}>
-  <PageHero eyebrow={t.heroEyebrow} title={t.heroTitle} intro={t.heroText} breadcrumbs={[{ label: 'Solutions B2B' }]} media="entete-b2b">
+  <PageHero dark eyebrow={t.heroEyebrow} title={t.heroTitle} intro={t.heroText} breadcrumbs={[{ label: 'Solutions B2B' }]} media="entete-b2b">
     <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-      <a href="#devis" class="btn btn-primary">{t.ctaQuote}</a>
-      <a href={links.phoneHref} class="btn btn-secondary"><Icon name="phone" size={18} />{t.ctaCall}</a>
+      <a href="#devis" class="btn btn-accent">{t.ctaQuote}</a>
+      <a href={links.phoneHref} class="btn border border-white/40 text-white hover:bg-white/10"><Icon name="phone" size={18} />{t.ctaCall}</a>
     </div>
   </PageHero>
 

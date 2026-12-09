@@ -1,8 +1,10 @@
 ---
 interface Props {
   items: { label: string; href?: string }[];
+  /** Sur fond vert foncé (en-têtes sombres) : textes clairs. */
+  dark?: boolean;
 }
-const { items } = Astro.props;
+const { items, dark = false } = Astro.props;
 const all = [{ label: 'Accueil', href: '/' }, ...items];
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -17,17 +19,17 @@ const jsonLd = {
 ---
 
 <nav aria-label="Fil d'Ariane" class="text-sm">
-  <ol class="flex flex-wrap items-center gap-1.5 text-muted">
+  <ol class:list={['flex flex-wrap items-center gap-1.5', dark ? 'text-brand-200' : 'text-muted']}>
     {
       all.map((item, i) => (
         <li class="flex items-center gap-1.5">
           {i > 0 && <span aria-hidden="true">/</span>}
           {item.href && i < all.length - 1 ? (
-            <a href={item.href} class="hover:text-brand-600 hover:underline">
+            <a href={item.href} class:list={['hover:underline', dark ? 'hover:text-white' : 'hover:text-brand-600']}>
               {item.label}
             </a>
           ) : (
-            <span aria-current="page" class="font-semibold text-ink">
+            <span aria-current="page" class:list={['font-semibold', dark ? 'text-white' : 'text-ink']}>
               {item.label}
             </span>
           )}

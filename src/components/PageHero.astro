@@ -1,6 +1,7 @@
 ---
 // En-tête des pages. Avec `media`, le premier diaporama actif de cet emplacement
 // (back-office › Diaporamas) s'affiche à droite du texte, comme sur l'accueil.
+// Avec `dark`, fond vert foncé tramé de points, comme le premier bloc de l'accueil.
 import Breadcrumbs from './ui/Breadcrumbs.astro';
 import HeroMedia from './HeroMedia.astro';
 import { slideshowsFor, type HeroPlacement } from '../lib/slideshows';
@@ -11,19 +12,26 @@ interface Props {
   intro?: string;
   breadcrumbs: { label: string; href?: string }[];
   media?: HeroPlacement;
+  /** Fond vert foncé de l'accueil (pages institutionnelles). */
+  dark?: boolean;
 }
-const { eyebrow, title, intro, breadcrumbs, media } = Astro.props;
+const { eyebrow, title, intro, breadcrumbs, media, dark = false } = Astro.props;
 const [show] = media ? await slideshowsFor(media) : [];
 ---
 
-<section class="overflow-hidden border-b border-line bg-brand-50">
-  <div class="container-page py-10 sm:py-14">
-    <Breadcrumbs items={breadcrumbs} />
+<section class:list={['relative overflow-hidden', dark ? 'bg-brand-900 text-white' : 'border-b border-line bg-brand-50']}>
+  {
+    dark && (
+      <div class="absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 22px 22px;" />
+    )
+  }
+  <div class="container-page relative py-10 sm:py-14">
+    <Breadcrumbs items={breadcrumbs} dark={dark} />
     <div class:list={[show && 'mt-6 grid items-center gap-10 lg:mt-2 lg:grid-cols-[1.1fr_1fr] lg:gap-14']}>
       <div>
-        {eyebrow && <p class:list={['eyebrow', show ? 'lg:mt-6' : 'mt-6']}>{eyebrow}</p>}
-        <h1 class="mt-2 max-w-3xl text-3xl sm:text-5xl">{title}</h1>
-        {intro && <p class="mt-4 max-w-2xl text-lg text-muted">{intro}</p>}
+        {eyebrow && <p class:list={['eyebrow', show ? 'lg:mt-6' : 'mt-6', dark && '!text-accent-500']}>{eyebrow}</p>}
+        <h1 class:list={['mt-2 max-w-3xl text-3xl sm:text-5xl', dark && '!text-white']}>{title}</h1>
+        {intro && <p class:list={['mt-4 max-w-2xl text-lg', dark ? 'text-brand-100' : 'text-muted']}>{intro}</p>}
         <slot />
       </div>
       {show && <HeroMedia slides={show.slides} interval={show.interval} />}
