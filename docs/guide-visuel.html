@@ -346,7 +346,7 @@ html{scroll-behavior:smooth}
       <tr><td><b>Boutique</b></td><td><code>/boutique</code></td><td>Tous les produits visibles, avec recherche, filtres et tri. Détail au chapitre 3.</td><td>Catalogue</td></tr>
       <tr><td><b>Fiche produit</b></td><td><code>/boutique/nom-du-produit</code></td><td>Photos, formats et prix, ajout au panier, devis, WhatsApp, favoris. Détail au chapitre 3.</td><td>Catalogue › Produits</td></tr>
       <tr><td><b>Solutions B2B</b></td><td><code>/b2b</code></td><td>Offre aux professionnels (publics, étapes) et formulaire de demande de devis avec pièces jointes.</td><td>Textes du site › B2B</td></tr>
-      <tr><td><b>Programmes et Projets</b></td><td><code>/programmes</code></td><td>Fiches des programmes et des projets avec statut (à venir, en cours, terminé), lieu, période.</td><td>Programmes &amp; projets</td></tr>
+      <tr><td><b>Programmes et Projets</b></td><td><code>/programmes</code></td><td>Cartes courtes des programmes et des projets (statut, lieu, période, résumé sur 3 lignes, « Voir plus »), classées en cours → à venir → terminés. Boutons <b>Tous · En cours · À venir · Terminés</b> pour filtrer (lien partageable, ex. <code>/programmes?statut=termine</code>). Chaque carte mène à sa page de détail <code>/programmes/&lt;identifiant&gt;</code> avec la description complète.</td><td>Programmes &amp; projets</td></tr>
       <tr><td><b>Partenaires</b></td><td><code>/partenaires</code></td><td>Types de partenariat, critères, formulaire fournisseur ou partenaire.</td><td>Textes du site › Partenaires</td></tr>
       <tr><td><b>Média</b></td><td><code>/media</code>, <code>/media/titre</code></td><td>Actualités, conseils, vidéos, événements, communiqués. Un article par page.</td><td>Contenus › Articles &amp; médias</td></tr>
       <tr><td><b>Contact</b></td><td><code>/contact</code></td><td>Coordonnées, carte, formulaire. Choisir le sujet « Réclamation » en fait une réclamation suivie par le service client.</td><td>Paramètres (coordonnées), Textes du site › Contact</td></tr>
@@ -609,7 +609,7 @@ html{scroll-behavior:smooth}
     <div class="box" data-r="sa ecom"><h4>Promotions</h4><ul><li><b>Codes promo</b> : pourcentage ou montant, plafond, minimum d'achat, dates, nombre d'utilisations</li><li><b>Campagnes</b> : « Offres du moment » de l'accueil ou bandeau du haut, avec dates</li></ul></div>
     <div class="box" data-r="sa web ecom sc ed an"><h4>Contenus</h4><ul><li>Onglet <b>Articles &amp; médias</b> : actualités, conseils, vidéos, événements, communiqués</li><li>Onglet <b>Pages légales</b></li><li>Prévisualiser, Soumettre à validation, Publier, Programmer, Retirer du site</li></ul></div>
     <div class="box" data-r="sa web sc ed"><h4>FAQ</h4><p>Questions par rubrique, ordre, publication.</p></div>
-    <div class="box" data-r="sa web sc ed"><h4>Programmes &amp; projets</h4><p>Fiches de la page Programmes : type, titre, statut, lieu, période, résumé, description, image, ordre, publication.</p></div>
+    <div class="box" data-r="sa web sc ed"><h4>Programmes &amp; projets</h4><p>Fiches de la page Programmes : type, titre, statut, lieu, période, résumé, description, image, ordre, publication. Le <b>statut</b> (à venir, en cours, terminé) sert au classement et aux filtres de la page publique.</p></div>
     <div class="box" data-r="sa web sc ed"><h4>Offres d'emploi</h4><p>Postes de la page Carrières : intitulé, lieu, contrat, description, publication.</p></div>
     <div class="box" data-r="sa web ecom sc ed"><h4>Médias</h4><p>Bibliothèque d'images, texte alternatif, code à copier dans un article. Une image utilisée ne peut pas être supprimée.</p></div>
     <div class="box" data-r="sa web sc ed"><h4>Diaporamas</h4><p>Suites d'images par page (accueil, Qui sommes-nous, B2B…), en carrousel ou défilement automatique, délai de 2 à 20 s, légende et lien par image.</p></div>
@@ -748,7 +748,7 @@ html{scroll-behavior:smooth}
   <div class="tbl"><table>
     <thead><tr><th>Adresse</th><th>Accès</th><th>Rôle</th></tr></thead>
     <tbody>
-      <tr><td><code>/</code> <code>/afrisime</code> <code>/activites</code> <code>/b2b</code> <code>/programmes</code> <code>/partenaires</code> <code>/investir</code> <code>/carrieres</code> <code>/contact</code> <code>/faq</code></td><td>Public, cache 60 s</td><td>Pages vitrines</td></tr>
+      <tr><td><code>/</code> <code>/afrisime</code> <code>/activites</code> <code>/b2b</code> <code>/programmes</code> <code>/programmes/[id]</code> <code>/partenaires</code> <code>/investir</code> <code>/carrieres</code> <code>/contact</code> <code>/faq</code></td><td>Public, cache 60 s</td><td>Pages vitrines</td></tr>
       <tr><td><code>/boutique</code> <code>/boutique/[slug]</code></td><td>Public, cache 60 s</td><td>Catalogue et fiche produit</td></tr>
       <tr><td><code>/media</code> <code>/media/[slug]</code> <code>/legal/[slug]</code></td><td>Public, cache 60 s</td><td>Articles et pages légales</td></tr>
       <tr><td><code>/panier</code> <code>/commande</code> <code>/commande/paiement</code> <code>/commande/confirmation</code> <code>/suivi</code></td><td>Public, jamais en cache</td><td>Tunnel de commande ; la confirmation exige numéro + jeton secret</td></tr>
