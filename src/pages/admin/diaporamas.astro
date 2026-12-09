@@ -9,7 +9,7 @@ import { bool, deny, int, safeHref, str } from '../../lib/admin';
 import { audit } from '../../lib/audit';
 import { db } from '../../lib/db';
 import { showcaseSource } from '../../lib/content';
-import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl as videoFileUrl } from '../../lib/media';
+import { imageUrl, storeUpload, storeVideo, uploadedImageIds, UploadError, videoUrl as videoFileUrl } from '../../lib/media';
 import { getSettings } from '../../lib/settings';
 import {
   isMode,
@@ -46,6 +46,8 @@ async function readSlides(form: FormData, current: Slide[]): Promise<Slide[]> {
   const added = form.getAll('add').map(String).filter((id) => /^[\w-]{1,40}$/.test(id) && !kept.some((s) => s.mediaId === id));
   const slides: Slide[] = [...kept, ...added.map((mediaId) => ({ mediaId, caption: '', href: '' }))];
 
+  // Images envoyées une à une par le navigateur avant l'enregistrement (identifiants seulement).
+  for (const mediaId of await uploadedImageIds(form, 'files')) if (!slides.some((s) => s.mediaId === mediaId)) slides.push({ mediaId, caption: '', href: '' });
   for (const file of form.getAll('files')) {
     if (typeof file === 'string' || file.size === 0) continue;
     try {
@@ -238,8 +240,8 @@ const blank: Slideshow = { id: '', title: '', placement: 'accueil', mode: 'defil
 
               <label class="block">
                 <span class="label">Ou envoyer de nouvelles images</span>
-                <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/avif" class="input" />
-                <span class="hint block">Ajoutées à la médiathèque et au diaporama. 4 Mo au total par envoi : pour beaucoup d'images, envoyez-les en plusieurs fois (ou ajoutez-les d'abord dans Médias). 20 diapositives maximum.</span>
+                <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/avif" class="input" data-batch-upload data-batch-alt="title" />
+                <span class="hint block">Ajoutées à la médiathèque et au diaporama. Sélectionnez plusieurs images d'un coup (<kbd>Ctrl</kbd> ou <kbd>Maj</kbd>), glissez-les, ou ajoutez-en en plusieurs fois. 20 diapositives maximum.</span>
               </label>
 
               <fieldset class="grid gap-3 rounded-xl border border-line p-3 sm:grid-cols-2">

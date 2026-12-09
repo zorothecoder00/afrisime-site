@@ -6,7 +6,7 @@ import ProjectFields from '../../../components/admin/ProjectFields.astro';
 import { bool, deny, rows, str } from '../../../lib/admin';
 import { audit } from '../../../lib/audit';
 import { showcaseSource } from '../../../lib/content';
-import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl } from '../../../lib/media';
+import { imageUrl, storeUpload, storeVideo, uploadedImageIds, UploadError, videoUrl } from '../../../lib/media';
 import { deleteProject, getProject, MAX_ACTIONS, MAX_GALLERY, MAX_VIDEOS, parseProjectFields, updateProject, type ProjectAction, type ProjectVideo } from '../../../lib/projects';
 import { cardTint } from '../../../lib/tints';
 
@@ -51,6 +51,15 @@ if (Astro.request.method === 'POST') {
     .map((r, i) => ({ id: r.id, position: Number(r.position) || i + 1 }))
     .sort((a, b) => a.position - b.position)
     .map((g) => g.id);
+  // Photos envoyées une à une par le navigateur avant l'enregistrement (identifiants seulement).
+  for (const id of await uploadedImageIds(form, 'galleryNew')) {
+    if (gallery.includes(id)) continue;
+    if (gallery.length >= MAX_GALLERY) {
+      errors.push(`Galerie limitée à ${MAX_GALLERY} photos.`);
+      break;
+    }
+    gallery.push(id);
+  }
   for (const file of form.getAll('galleryNew')) {
     if (typeof file === 'string' || file.size === 0) continue;
     if (gallery.length >= MAX_GALLERY) {
@@ -138,7 +147,7 @@ const actionRows = [...p.actions, { date: '', title: '', text: '' }];
           </ul>
         )
       }
-      <label class="mt-3 block max-w-xl"><span class="label">Ajouter des photos</span><input type="file" name="galleryNew" accept="image/jpeg,image/png,image/webp" multiple class="input" /></label>
+      <label class="mt-3 block max-w-xl"><span class="label">Ajouter des photos</span><input type="file" name="galleryNew" accept="image/jpeg,image/png,image/webp" multiple class="input" data-batch-upload data-batch-alt="title" /><span class="hint block">Sélectionnez plusieurs photos d'un coup (<kbd>Ctrl</kbd> ou <kbd>Maj</kbd>), glissez-les, ou ajoutez-en en plusieurs fois.</span></label>
     </section>
 
     <section class:list={['card p-5', cardTint(2)]}>

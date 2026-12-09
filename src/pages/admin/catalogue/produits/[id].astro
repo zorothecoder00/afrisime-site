@@ -10,7 +10,7 @@ import { categoryPath, categoryTree, getCatalog, invalidateCatalog } from '../..
 import { keptImages, parseProductForm, PRODUCT_BADGES } from '../../../../lib/catalog-admin';
 import { db } from '../../../../lib/db';
 import { BADGE_LABELS, STATUS_LABELS } from '../../../../lib/format';
-import { imageUrl, storeUpload, UploadError } from '../../../../lib/media';
+import { imageUrl, storeUpload, uploadedImageIds, UploadError } from '../../../../lib/media';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry } from '../../../../lib/countries';
 import { amountInput, CURRENCY_LABEL } from '../../../../lib/format';
 import { listPriceTypes } from '../../../../lib/price-types';
@@ -46,6 +46,8 @@ if (Astro.request.method === 'POST') {
   const imageIds = row ? keptImages(form, row.imageIds) : [];
   // Nouvelles photos : compressées en WebP, ajoutées à la suite.
   const alt = str(form, 'newImagesAlt', 300) || parsed.values.name;
+  // Envoyées une à une par le navigateur avant l'enregistrement (identifiants seulement).
+  for (const id of await uploadedImageIds(form, 'newImages')) if (!imageIds.includes(id)) imageIds.push(id);
   for (const file of form.getAll('newImages')) {
     if (typeof file === 'string' || file.size === 0) continue;
     try {
@@ -243,8 +245,8 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
           }
           <label class="mt-4 block">
             <span class="label">Ajouter des photos</span>
-            <input type="file" name="newImages" multiple accept="image/jpeg,image/png,image/webp,image/avif" class="input" />
-            <span class="hint block">JPG, PNG ou WebP, 8 Mo max. Converties en WebP et redimensionnées automatiquement. La première photo est la photo principale.</span>
+            <input type="file" name="newImages" multiple accept="image/jpeg,image/png,image/webp,image/avif" class="input" data-batch-upload data-batch-alt="newImagesAlt" />
+            <span class="hint block">Plusieurs photos d'un coup : sélectionnez-les ensemble (<kbd>Ctrl</kbd> ou <kbd>Maj</kbd>), glissez-les sur le champ, ou ajoutez-en en plusieurs fois. JPG, PNG ou WebP, 8 Mo max. Converties en WebP et redimensionnées automatiquement. La première photo est la photo principale.</span>
           </label>
           <label class="mt-3 block"><span class="label">Texte alternatif des nouvelles photos</span><input name="newImagesAlt" maxlength="300" class="input" placeholder="Ex. : Sac de riz parfumé 25 kg" /><span class="hint block">Décrit la photo pour les personnes malvoyantes et le référencement. Modifiable ensuite dans Médias.</span></label>
         </section>

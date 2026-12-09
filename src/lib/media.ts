@@ -2,7 +2,7 @@
 // Les fichiers sont stockés en base (table media) : aucun service de stockage externe
 // n'est nécessaire. Pour un volume important, remplacer storeFile/readFile par un
 // stockage objet (Vercel Blob, S3…) sans changer les pages.
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { media } from '../db/schema';
 import { db } from './db';
@@ -138,4 +138,20 @@ export async function readFile(id: string) {
 /** URL publique d'une image (taille « mini » pour les vignettes). */
 export function imageUrl(id: string, size: 'full' | 'mini' = 'full') {
   return `/img/${id}.webp${size === 'mini' ? '?taille=mini' : ''}`;
+}
+
+/**
+ * Photos déjà envoyées une à une par le navigateur (POST /api/admin/media, voir
+ * src/scripts/admin.ts) : le formulaire ne transmet que leurs identifiants, champ « <nom>Ids ».
+ * Ne garde que des images publiques existantes, dans l'ordre d'envoi, sans doublon.
+ */
+export async function uploadedImageIds(form: FormData, field: string): Promise<string[]> {
+  const ids = [...new Set(form.getAll(`${field}Ids`).map(String).filter((id) => /^[\w-]{1,40}$/.test(id)))].slice(0, 100);
+  if (!ids.length) return [];
+  const found = await db
+    .select({ id: media.id })
+    .from(media)
+    .where(and(inArray(media.id, ids), eq(media.kind, 'image'), eq(media.private, false)));
+  const ok = new Set(found.map((m) => m.id));
+  return ids.filter((id) => ok.has(id));
 }
