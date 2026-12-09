@@ -6,12 +6,12 @@ Ce guide sert de support de formation pour l'équipe qui gère le site. Il est a
 
 1. Ouvrez `/compte/connexion` et connectez-vous avec votre e-mail et votre mot de passe.
 2. **Première connexion :** la double authentification est obligatoire pour l'équipe. Installez une application d'authentification (Google Authenticator, Microsoft Authenticator, 2FAS…), scannez le QR code affiché, saisissez le code à 6 chiffres. **Conservez les codes de secours** dans un endroit sûr.
-3. Si un super administrateur vous a créé un compte avec un mot de passe provisoire, changez-le dans « Mon compte › Sécurité ».
+3. Si un super administrateur vous a créé un compte ou réinitialisé votre mot de passe, changez le mot de passe provisoire dans « Mot de passe & 2FA » (lien en haut du back-office, page « Sécurité du compte »).
 4. Le back-office est à l'adresse `/admin`. Chaque rôle ne voit que les rubriques qui le concernent.
 
 | Rôle | Rubriques |
 | --- | --- |
-| Super administrateur | Tout, dont Clients & équipe (rôles, blocages), Paramètres (identité, coordonnées), Journal |
+| Super administrateur | Tout, dont Clients & équipe (rôles, blocages, réinitialisation des mots de passe et de la 2FA), Paramètres (identité, coordonnées), Journal |
 | Administrateur web | Contenus (publication), Textes du site, FAQ, Programmes & projets, Catalogue (catégories et marques), Médias, SEO & menus, Rapports |
 | E-commerce manager | Commandes, Catalogue (dont types de prix), Promotions, Médias, Paramètres (livraison, paiement), Rapports |
 | Commercial B2B | Leads, validation des comptes pro, Rapports |
@@ -124,17 +124,35 @@ Ventes, panier moyen, meilleures ventes, **paniers abandonnés** (clients à rel
 L'équipe reçoit un e-mail « [Sécurité] … » (adresse `STAFF_NOTIFY_EMAIL`, à défaut tous les super administrateurs) quand :
 
 - un rôle est modifié, un compte de l'équipe est créé ou un compte est bloqué ;
+- un super administrateur réinitialise le mot de passe ou la double authentification d'un compte ;
 - 5 mots de passe erronés sont saisis en 15 minutes sur un compte de l'équipe ;
 - 3 codes de double authentification sont refusés en 15 minutes sur un compte de l'équipe (le mot de passe a donc été trouvé : changez-le).
 
 Si l'action n'est pas attendue : bloquez le compte dans Clients & équipe, puis vérifiez le Journal (actions `connexion-echouee`, `double-auth-echouee`).
 
-### Téléphone perdu et codes de secours perdus
+### Changer son mot de passe et gérer sa double authentification
 
-Aucun écran du site ne permet de retirer la double authentification. Une personne ayant accès à la base lance :
+Lien **« Mot de passe & 2FA »** en haut du back-office (page « Sécurité du compte ») :
+
+- **Changer de mot de passe** : mot de passe actuel puis nouveau (10 caractères minimum). Vos autres appareils sont déconnectés.
+- **Nouveaux codes de secours** : si vous avez utilisé ou égaré les vôtres. Les anciens ne fonctionnent plus ; notez les nouveaux, ils ne sont affichés qu'une fois.
+- **Changer d'application ou de téléphone** : une nouvelle clé est créée (nouveau QR code et nouveaux codes de secours), l'ancienne application ne fonctionne plus. Terminez l'activation sur la même page : tant que le nouveau code n'est pas confirmé, le back-office reste inaccessible.
+
+Mot de passe oublié : lien « Mot de passe oublié » sur la page de connexion (e-mail de réinitialisation), ou demandez à un super administrateur.
+
+### Réinitialiser le mot de passe ou la double authentification d'un compte (super administrateur)
+
+Dans **Clients & équipe**, sur la ligne du compte (le vôtre exclu) :
+
+- **Réinitialiser le mot de passe** : un mot de passe provisoire s'affiche **une seule fois**. Transmettez-le de vive voix, jamais par e-mail. Les sessions du compte sont fermées ; la personne se connecte avec ce mot de passe puis le change.
+- **Réinitialiser la 2FA** (téléphone perdu **et** codes de secours perdus) : la clé est supprimée, les appareils de confiance oubliés et les sessions fermées. Un membre de l'équipe réactive la double authentification avec une nouvelle clé à sa connexion suivante.
+
+**Vérifiez l'identité de la personne avant toute réinitialisation** (appel, rencontre). Les deux actions sont inscrites au Journal et déclenchent une alerte de sécurité.
+
+Si aucun super administrateur ne peut se connecter, une personne ayant accès à la base lance :
 
 ```
 npm run admin:reset-2fa -- email@exemple.com
 ```
 
-(`admin:reset-2fa:prod` pour la production.) La commande demande confirmation, supprime la clé, oublie les appareils de confiance, ferme les sessions et inscrit l'action au Journal. À la connexion suivante, la personne réactive la double authentification avec une nouvelle clé. Vérifiez son identité avant de lancer la commande.
+(`admin:reset-2fa:prod` pour la production.) La commande demande confirmation et a les mêmes effets que le bouton « Réinitialiser la 2FA ».
