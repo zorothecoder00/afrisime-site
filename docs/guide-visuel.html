@@ -519,7 +519,7 @@ html{scroll-behavior:smooth}
       <tr><td>Favoris</td><td><code>/compte/favoris</code></td><td>Produits marqués d'un cœur.</td></tr>
       <tr><td>Adresses</td><td><code>/compte/adresses</code></td><td>Adresses de livraison enregistrées, proposées à la commande.</td></tr>
       <tr><td>Profil</td><td><code>/compte/profil</code></td><td>Nom, téléphone, entreprise.</td></tr>
-      <tr><td>Sécurité</td><td><code>/compte/securite</code></td><td>Changer de mot de passe, activer ou désactiver la double authentification (QR code, codes de secours).</td></tr>
+      <tr><td>Sécurité</td><td><code>/compte/securite</code></td><td>Changer de mot de passe, activer ou désactiver la double authentification (QR code, codes de secours), générer de nouveaux codes de secours.</td></tr>
     </tbody>
   </table></div>
 
@@ -574,7 +574,7 @@ html{scroll-behavior:smooth}
 <section class="chap" id="backoffice">
   <p class="eyebrow">Chapitre 7</p>
   <h2>Le back-office</h2>
-  <p class="lead">L'outil de gestion de l'équipe, à l'adresse <code>/admin</code>. En haut de chaque page : la liste des rubriques, un lien « Aide » (le guide administrateur) et « Voir le site ».</p>
+  <p class="lead">L'outil de gestion de l'équipe, à l'adresse <code>/admin</code>. En haut de chaque page : la liste des rubriques, « Mot de passe &amp; 2FA » (sécurité de son compte), un lien « Aide » (le guide administrateur) et « Voir le site ».</p>
 
   <h3>Entrer dans le back-office</h3>
   <ol class="steps">
@@ -604,7 +604,7 @@ html{scroll-behavior:smooth}
     <div class="box" data-r="sa web ecom com sc ed an"><h4>Tableau de bord <code>/admin</code></h4><p>Chiffres cliquables selon le rôle : commandes et chiffre d'affaires du jour, ventes et panier moyen sur 30 jours, commandes à valider, non transmises à l'ERP, nouveaux leads, comptes pro et contenus à valider. Puis dernières commandes et derniers leads.</p></div>
     <div class="box" data-r="sa ecom com sc an"><h4>Commandes</h4><p>Liste filtrable par statut, recherche par numéro, nom ou téléphone. Badge « ERP en attente ».</p><ul><li><b>Changer le statut</b> + note (le client est prévenu)</li><li><b>Vérifier auprès du prestataire</b> : relit un paiement en attente</li><li><b>Renvoyer à l'ERP</b></li><li>Historique, paiements, notifications envoyées</li></ul></div>
     <div class="box" data-r="sa ecom com sc an"><h4>Leads</h4><p>Toutes les demandes des formulaires, filtres par type, étape, « mes demandes ».</p><ul><li>Changer l'étape et le responsable, ajouter une note</li><li>Télécharger les documents joints</li></ul></div>
-    <div class="box" data-r="sa com"><h4>Clients &amp; équipe</h4><ul><li><b>Pros à valider</b> : Valider le compte pro / Refuser</li><li>Créer un compte d'équipe, <b>changer le rôle</b>, bloquer un compte (super administrateur)</li><li>Recherche de clients</li></ul></div>
+    <div class="box" data-r="sa com"><h4>Clients &amp; équipe</h4><ul><li><b>Pros à valider</b> : Valider le compte pro / Refuser</li><li>Créer un compte d'équipe, <b>changer le rôle</b>, bloquer un compte, <b>réinitialiser le mot de passe</b> ou <b>la 2FA</b> (super administrateur)</li><li>Recherche de clients</li></ul></div>
     <div class="box" data-r="sa web ecom com ed an"><h4>Catalogue</h4><ul><li><b>Produits</b> : identité, formats et prix (normal, barré, pro, types de prix), photos, publication, stock, badges, SEO</li><li><b>Catégories</b> et sous-catégories, <b>Marques</b></li><li><b>Types de prix</b> (crédit, gros…)</li></ul><p class="muted">L'administrateur web gère seulement catégories et marques ; l'éditeur, le commercial et l'analyste consultent.</p></div>
     <div class="box" data-r="sa ecom"><h4>Promotions</h4><ul><li><b>Codes promo</b> : pourcentage ou montant, plafond, minimum d'achat, dates, nombre d'utilisations</li><li><b>Campagnes</b> : « Offres du moment » de l'accueil ou bandeau du haut, avec dates</li></ul></div>
     <div class="box" data-r="sa web ecom sc ed an"><h4>Contenus</h4><ul><li>Onglet <b>Articles &amp; médias</b> : actualités, conseils, vidéos, événements, communiqués</li><li>Onglet <b>Pages légales</b></li><li>Prévisualiser, Soumettre à validation, Publier, Programmer, Retirer du site</li></ul></div>
@@ -693,9 +693,10 @@ html{scroll-behavior:smooth}
   <h2>Sécurité</h2>
   <div class="grid g2" style="margin-top:14px">
     <div class="box"><h4>Double authentification</h4><p>Obligatoire pour toute l'équipe avant d'entrer dans le back-office : mot de passe + code de l'application (Google Authenticator, Microsoft Authenticator, 2FAS…). Facultative pour les clients.</p></div>
-    <div class="box"><h4>Alertes « [Sécurité] »</h4><ul style="margin:6px 0 0;padding-left:18px;font-size:.92rem"><li>Rôle modifié, compte d'équipe créé, compte bloqué</li><li>5 mots de passe faux en 15 min sur un compte d'équipe</li><li>3 codes de double authentification refusés en 15 min (le mot de passe est donc connu : le changer)</li></ul></div>
+    <div class="box"><h4>Alertes « [Sécurité] »</h4><ul style="margin:6px 0 0;padding-left:18px;font-size:.92rem"><li>Rôle modifié, compte d'équipe créé, compte bloqué</li><li>Mot de passe ou double authentification réinitialisés par un super administrateur</li><li>5 mots de passe faux en 15 min sur un compte d'équipe</li><li>3 codes de double authentification refusés en 15 min (le mot de passe est donc connu : le changer)</li></ul></div>
     <div class="box"><h4>Départ d'un membre</h4><p>Le super administrateur bloque le compte ou retire son rôle : ses sessions sont fermées immédiatement.</p></div>
-    <div class="box"><h4>Téléphone perdu</h4><p>Aucun écran ne permet de retirer la double authentification. Un développeur lance <code>npm run admin:reset-2fa -- email</code> après avoir vérifié l'identité de la personne.</p></div>
+    <div class="box"><h4>Changer son mot de passe ou son téléphone</h4><p>Lien « Mot de passe &amp; 2FA » en haut du back-office : changer de mot de passe, générer de nouveaux codes de secours, ou <b>changer d'application</b> (nouvelle clé et nouveau QR code ; le back-office reste fermé tant que le nouveau code n'est pas confirmé).</p></div>
+    <div class="box"><h4>Mot de passe ou téléphone perdu</h4><p>Un super administrateur, après avoir vérifié l'identité de la personne, ouvre Clients &amp; équipe : <b>Réinitialiser le mot de passe</b> (mot de passe provisoire affiché une fois, à transmettre de vive voix) ou <b>Réinitialiser la 2FA</b> (nouvelle clé à la connexion suivante). Sessions fermées, action au Journal. Si aucun super administrateur ne peut se connecter : <code>npm run admin:reset-2fa -- email</code>.</p></div>
     <div class="box"><h4>Limites de tentatives</h4><p>Nombre de commandes, de demandes et d'annulations limité par minute et par visiteur.</p></div>
     <div class="box"><h4>Aucun secret dans les pages</h4><p>Les clés (paiement, e-mails, ERP) restent sur le serveur. Les articles n'acceptent pas de code HTML.</p></div>
   </div>
@@ -711,6 +712,7 @@ html{scroll-behavior:smooth}
   <details class="q"><summary>… l'ERP est en panne ?</summary><p>La commande est enregistrée et marquée « ERP en attente ». Elle est renvoyée par la tâche de nuit, ou tout de suite avec « Renvoyer à l'ERP ».</p></details>
   <details class="q"><summary>… un prix change pendant qu'un client a le produit dans son panier ?</summary><p>Le panier affiche le nouveau prix au prochain calcul. À la commande, si quelque chose a changé, un message demande au client de revoir son panier.</p></details>
   <details class="q"><summary>… un produit est supprimé ou masqué ?</summary><p>Il disparaît de la boutique en moins d'une minute et est retiré des paniers avec un message. Les commandes passées gardent son nom et son prix.</p></details>
+  <details class="q"><summary>… un membre de l'équipe a oublié son mot de passe ou perdu son téléphone ?</summary><p>Un super administrateur vérifie son identité, puis dans Clients &amp; équipe clique sur « Réinitialiser le mot de passe » (un mot de passe provisoire s'affiche une fois) ou « Réinitialiser la 2FA » (la personne scanne un nouveau QR code à sa connexion suivante). Si c'est le seul super administrateur qui est bloqué, un développeur lance <code>npm run admin:reset-2fa</code>.</p></details>
   <details class="q"><summary>… les e-mails ne sont pas branchés ?</summary><p>Le site fonctionne, mais les confirmations et les liens « mot de passe oublié » ne partent pas. L'état est visible dans Paramètres › Intégrations.</p></details>
   <details class="q"><summary>… quelqu'un modifie une page par erreur ?</summary><p>Dans Textes du site, vider un champ rétablit le texte d'origine, et « Rétablir les textes d'origine » annule toutes les modifications d'une page. Le Journal indique qui a fait la modification.</p></details>
   <details class="q"><summary>… le site entier plante après une mise à jour ?</summary><p>L'équipe technique remet la version précédente en un clic sur Vercel (« Promote to Production »). Les données ne sont pas touchées. Les sauvegardes de la base sont décrites dans <code>docs/sauvegarde-restauration.md</code>.</p></details>
