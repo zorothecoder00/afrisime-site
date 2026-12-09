@@ -6,10 +6,11 @@ import { canBuyOnline, getCatalog, unitPriceFor } from './catalog';
 import { canUsePriceType, listPriceTypes, typedPrice } from './price-types';
 import { computeTotals } from './pricing';
 import { checkPromo } from './promotions';
+import { clampQuantity, MAX_QTY, offerFor, parseCartVariantId } from './sale-modes';
 import { activeZones, getSettings } from './settings';
 
 export const MAX_LINES = 100;
-export const MAX_QTY = 999;
+export { MAX_QTY };
 
 export type QuotedLine = {
   sku: string;
@@ -26,6 +27,9 @@ export type QuotedLine = {
   unitPrice: number;
   publicPrice: number;
   quantity: number;
+  /** Quantités autorisées pour ce format dans ce mode (unité, carton, gros). */
+  min: number;
+  max: number;
 };
 
 export function isValidatedPro(user: { accountType?: string | null; proStatus?: string | null } | null | undefined) {
@@ -50,9 +54,12 @@ export async function quote(input: {
 
   for (const entry of Array.isArray(input.items) ? input.items.slice(0, MAX_LINES) : []) {
     const product = byId.get(String(entry?.productId));
-    const variant = product?.data.variants.find((v) => v.id === String(entry?.variantId));
-    const quantity = Math.floor(Number(entry?.quantity));
-    if (!product || !variant || !(quantity >= 1 && quantity <= MAX_QTY)) {
+    // Identifiant au panier : format et mode de vente (« 25kg », « 25kg@carton », « 25kg@gros »).
+    const ref = parseCartVariantId(String(entry?.variantId ?? ''));
+    const variant = ref ? product?.data.variants.find((v) => v.id === ref.variantId) : undefined;
+    const offer = variant && ref ? offerFor(variant, ref.mode) : undefined;
+    let quantity = Math.floor(Number(entry?.quantity));
+    if (!product || !variant || !offer || !(quantity >= 1 && quantity <= MAX_QTY)) {
       invalid = true;
       problems.push('Un article du panier n’existe plus et a été retiré.');
       continue;
@@ -61,23 +68,31 @@ export async function quote(input: {
       problems.push(`« ${product.data.name} » ne peut plus être commandé en ligne et a été retiré.`);
       continue;
     }
-    if (lines.some((l) => l.productId === product.id && l.variantId === variant.id)) continue;
+    if (lines.some((l) => l.productId === product.id && l.variantId === offer.id)) continue;
+    if (quantity < offer.min || quantity > offer.max) {
+      quantity = clampQuantity(quantity, offer);
+      problems.push(`« ${product.data.name} – ${offer.label} » : quantité ajustée à ${quantity} (autorisé : ${offer.min} à ${offer.max}).`);
+    }
+    const unit = offer.mode === 'unite';
     lines.push({
-      sku: `${product.data.sku}-${variant.id}`,
+      sku: unit ? `${product.data.sku}-${variant.id}` : `${product.data.sku}-${variant.id}-${offer.mode.toUpperCase()}`,
       productId: product.id,
-      variantId: variant.id,
-      name: `${product.data.name} – ${variant.label}`,
+      variantId: offer.id,
+      name: `${product.data.name} – ${offer.label}`,
       productName: product.data.name,
-      variantLabel: variant.label,
+      variantLabel: offer.label,
       slug: product.slug,
       color: categoryOf(product).data.color,
       brandName: brandOf(product).data.name,
       image: product.data.images[0]?.id ?? null,
-      unitPrice: unitPriceFor(variant, pro),
-      publicPrice: variant.price,
+      // Prix pro et types de prix (crédit…) ne concernent que la vente à l'unité.
+      unitPrice: unit ? unitPriceFor(variant, pro) : offer.price,
+      publicPrice: offer.price,
       quantity,
+      min: offer.min,
+      max: offer.max,
     });
-    variants.push(variant);
+    variants.push(unit ? variant : { ...variant, prices: undefined });
   }
 
   // Types de prix proposés : ouverts à ce visiteur, et dont tous les articles du panier ont un prix.

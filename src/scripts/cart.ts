@@ -1,6 +1,8 @@
 // Panier stocké dans le navigateur. Pour un client connecté, il est aussi sauvegardé
 // sur son compte (/api/cart) et retrouvé sur ses autres appareils.
+import { cartVariantId, clampQuantity, isSaleMode, SALE_MODE_IN, type SaleMode } from '../lib/sale-modes';
 import { track } from './analytics';
+import { getSaleMode } from './sale-mode';
 
 export type CartItem = {
   productId: string;
@@ -16,7 +18,12 @@ export type CartItem = {
   selected?: boolean;
   /** Marque, pour regrouper les lignes du panier. */
   brandName?: string;
+  /** Quantités autorisées pour ce format et ce mode de vente (unité, carton, gros). */
+  min?: number;
+  max?: number;
 };
+
+const limits = (i: Pick<CartItem, 'min' | 'max'>) => ({ min: i.min ?? 1, max: i.max ?? 999 });
 
 const KEY = 'afs-cart-v1';
 let memoryCart: CartItem[] = [];
@@ -48,14 +55,14 @@ export const cart = {
   add(item: Omit<CartItem, 'quantity'>, quantity = 1) {
     const items = read();
     const existing = items.find((i) => i.productId === item.productId && i.variantId === item.variantId);
-    if (existing) existing.quantity = Math.min(existing.quantity + quantity, 999);
-    else items.push({ ...item, quantity });
+    if (existing) existing.quantity = clampQuantity(existing.quantity + quantity, limits(item));
+    else items.push({ ...item, quantity: clampQuantity(quantity, limits(item)) });
     write(items);
     track('add_to_cart', { item_id: item.productId, variant: item.variantId, value: item.price * quantity });
   },
   setQuantity(productId: string, variantId: string, quantity: number) {
     const items = read()
-      .map((i) => (i.productId === productId && i.variantId === variantId ? { ...i, quantity: Math.min(quantity, 999) } : i))
+      .map((i) => (i.productId === productId && i.variantId === variantId ? { ...i, quantity: quantity > 0 ? clampQuantity(quantity, limits(i)) : 0 } : i))
       .filter((i) => i.quantity > 0);
     write(items);
   },
@@ -169,7 +176,7 @@ function renderCount() {
   });
 }
 
-function toast(message: string) {
+function toast(message: string, withLink = true) {
   let el = document.getElementById('afs-toast');
   if (!el) {
     el = document.createElement('div');
@@ -183,40 +190,52 @@ function toast(message: string) {
   link.href = '/panier';
   link.className = 'underline';
   link.textContent = 'Voir le panier';
-  el.replaceChildren(`${message} · `, link);
+  // Au-dessus de la bande du panier quand elle est affichée (boutique).
+  el.style.bottom = document.querySelector('[data-cart-bar]:not([hidden])') ? '5.5rem' : '';
+  if (withLink) el.replaceChildren(`${message} · `, link);
+  else el.replaceChildren(message);
   el.style.opacity = '1';
   clearTimeout(Number(el.dataset.timer));
   el.dataset.timer = String(setTimeout(() => (el!.style.opacity = '0'), 3200));
 }
 
-// Boutons « Ajouter » : <button data-add-to-cart='{"productId":…}'> ; un bouton peut aussi
-// désigner un sélecteur de variante (data-variant-select) et un champ quantité (data-qty-input).
+// Boutons « Ajouter » : <button data-add-to-cart='{"productId":…}'> (voir cartPayload). Un bouton peut
+// aussi désigner un sélecteur de format (data-variant-select), un sélecteur de mode de vente
+// (data-mode-select, sinon le mode du bouton) et un champ quantité (data-qty-input).
+type PayloadOffer = { id: string; variantId: string; mode: SaleMode; label: string; price: number; min: number; max: number };
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-add-to-cart]');
   if (!button) return;
   const base = JSON.parse(button.dataset.addToCart!);
-  const variants: { id: string; label: string; price: number }[] = base.variants;
-  const select = button.dataset.variantSelect
-    ? document.querySelector<HTMLInputElement>(`input[name="${button.dataset.variantSelect}"]:checked`)
-    : null;
-  const variant = variants.find((v) => v.id === (select?.value ?? base.defaultVariant)) ?? variants[0];
-  const qtyInput = button.dataset.qtyInput ? document.getElementById(button.dataset.qtyInput) as HTMLInputElement | null : null;
-  const quantity = Math.max(1, Math.floor(Number(qtyInput?.value ?? 1)) || 1);
+  const offers: PayloadOffer[] = base.variants;
+  const checked = (name?: string) => (name ? document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value : undefined);
+  const wantedMode = checked(button.dataset.modeSelect) ?? base.mode;
+  const mode: SaleMode = isSaleMode(wantedMode) ? wantedMode : 'unite';
+  const variantId = checked(button.dataset.variantSelect) ?? base.defaultVariant;
+  const offer = offers.find((o) => o.id === cartVariantId(variantId, mode)) ?? (button.dataset.variantSelect ? undefined : offers.find((o) => o.mode === mode));
+  if (!offer) {
+    toast(`Ce format n'est pas vendu ${SALE_MODE_IN[mode]}`, false);
+    return;
+  }
+  const qtyInput = button.dataset.qtyInput ? (document.getElementById(button.dataset.qtyInput) as HTMLInputElement | null) : null;
+  const quantity = clampQuantity(Number(qtyInput?.value ?? offer.min), offer);
 
   cart.add(
     {
       productId: base.productId,
-      variantId: variant.id,
+      variantId: offer.id,
       name: base.name,
-      variantLabel: variant.label,
-      price: variant.price,
+      variantLabel: offer.label,
+      price: offer.price,
       slug: base.slug,
       color: base.color,
       image: base.image ?? null,
+      min: offer.min,
+      max: offer.max,
     },
     quantity,
   );
-  toast(`${quantity} × ${base.name} ajouté${quantity > 1 ? 's' : ''}`);
+  toast(`${quantity} × ${base.name} (${offer.label}) ajouté${quantity > 1 ? 's' : ''}`);
 });
 
 document.addEventListener('afs:cart', renderCount);

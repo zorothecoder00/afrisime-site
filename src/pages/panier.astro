@@ -191,10 +191,15 @@ import { cardTint } from '../lib/tints';
     check.addEventListener('change', () => cart.setSelected([keyOf(item)], check.checked));
     li.querySelector('[data-name]')!.textContent = item.name;
     li.querySelector('[data-variant]')!.textContent = `Format : ${item.variantLabel}`;
-    li.querySelector('[data-unit-price]')!.textContent = `${formatPrice(item.price)} l'unité`;
+    // Prix du carton, prix de gros par article, ou prix à l'unité (mode porté par l'identifiant du format).
+    const per = item.variantId.endsWith('@carton') ? 'le carton' : item.variantId.endsWith('@gros') ? 'l’article (prix de gros)' : 'l’unité';
+    const range = [item.min && item.min > 1 ? `min. ${item.min}` : '', item.max && item.max < 999 ? `max. ${item.max}` : ''].filter(Boolean).join(', ');
+    li.querySelector('[data-unit-price]')!.textContent = `${formatPrice(item.price)} ${per}${range ? ` · ${range}` : ''}`;
     li.querySelector('[data-line-total]')!.textContent = formatPrice(item.price * item.quantity);
     const qty = li.querySelector<HTMLInputElement>('[data-qty]')!;
     qty.value = String(item.quantity);
+    qty.min = String(item.min ?? 1);
+    qty.max = String(item.max ?? 999);
     qty.setAttribute('aria-label', `Quantité pour ${item.name}`);
     qty.addEventListener('change', () => cart.setQuantity(item.productId, item.variantId, Math.max(1, Math.floor(Number(qty.value)) || 1)));
     li.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) =>
@@ -305,11 +310,13 @@ import { cardTint } from '../lib/tints';
         color: l.color,
         image: l.image,
         brandName: l.brandName,
+        min: l.min,
+        max: l.max,
         selected: before ? isSelected(before) : true,
       };
     });
     if (q.promo && !q.promo.applied) setPromo('');
-    const key = (i: CartItem) => [i.productId, i.variantId, i.name, i.variantLabel, i.price, i.quantity, i.slug, i.color, i.image ?? '', i.brandName ?? '', isSelected(i)].join('|');
+    const key = (i: CartItem) => [i.productId, i.variantId, i.name, i.variantLabel, i.price, i.quantity, i.slug, i.color, i.image ?? '', i.brandName ?? '', i.min ?? '', i.max ?? '', isSelected(i)].join('|');
     if (changed.length) {
       notice.textContent = [...new Set(changed)].join(' ');
       notice.hidden = false;

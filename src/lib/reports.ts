@@ -3,6 +3,7 @@
 import { and, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { carts, leadEvents, leads, orderLines, orders, searchLog, user } from '../db/schema';
 import { getCatalog } from './catalog';
+import { offerFor, parseCartVariantId } from './sale-modes';
 import { db } from './db';
 
 export const ABANDONED_AFTER_HOURS = 24;
@@ -81,7 +82,11 @@ export async function abandonedCarts(limit = 50) {
   const byId = new Map(products.map((p) => [p.id, p]));
   return rows.map((r) => ({
     ...r,
-    value: r.items.reduce((sum, i) => sum + (byId.get(i.productId)?.data.variants.find((v) => v.id === i.variantId)?.price ?? 0) * i.quantity, 0),
+    value: r.items.reduce((sum, i) => {
+      const ref = parseCartVariantId(i.variantId);
+      const variant = ref && byId.get(i.productId)?.data.variants.find((v) => v.id === ref.variantId);
+      return sum + ((variant && ref && offerFor(variant, ref.mode)?.price) || 0) * i.quantity;
+    }, 0),
     count: r.items.reduce((n, i) => n + i.quantity, 0),
   }));
 }

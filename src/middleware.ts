@@ -3,7 +3,9 @@
 // 2. Met en cache CDN les pages publiques : elles ne dépendent pas du visiteur. Une modification
 //    faite dans le back-office est visible au plus tard après PUBLIC_CACHE_SECONDS.
 import { defineMiddleware } from 'astro:middleware';
+import { addCacheTag } from '@vercel/functions';
 import { auth } from './lib/auth';
+import { PUBLIC_PAGES_TAG } from './lib/cache';
 import { isStaff } from './lib/roles';
 
 // Pages du compte accessibles sans être connecté.
@@ -62,6 +64,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     (response.headers.get('Content-Type') ?? '').includes('text/html')
   ) {
     response.headers.set('Cache-Control', `public, max-age=0, s-maxage=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=600`);
+    // Étiquette CDN : la page est purgée à chaque modification faite dans le back-office (src/lib/cache.ts).
+    await addCacheTag(PUBLIC_PAGES_TAG);
   } else if (startsWithAny(path, ['/panier', '/commande', '/suivi']) && !response.headers.has('Cache-Control')) {
     response.headers.set('Cache-Control', 'no-store');
   }

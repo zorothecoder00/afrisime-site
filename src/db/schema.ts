@@ -332,6 +332,8 @@ export type ProductVariant = {
   proPrice?: number;
   /** Prix par type de prix (Catalogue › Types de prix), ex. { prix_a_credit: 27500 }. */
   prices?: Record<string, number>;
+  /** Vente au carton et en gros, quantités min/max par mode (voir src/lib/sale-modes.ts). */
+  sale?: Partial<Record<'unite' | 'carton' | 'gros', { price?: number; units?: number; min?: number; max?: number }>>;
   unit: string;
   weightKg: number;
 };

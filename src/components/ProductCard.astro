@@ -1,10 +1,13 @@
 ---
 // Carte produit, sur le modèle des fiches Alibaba : photo carrée (zoom au survol), badges,
-// titre sur deux lignes, ligne promotion, fourchette de prix, format et ventes, marque et origine.
+// titre sur deux lignes, ligne promotion, fourchette de prix, formats et ventes, marque et origine.
+// Prix, formats et bouton « Ajouter » existent pour chaque mode de vente (Unité / Carton / Gros) :
+// seul celui du mode choisi par le visiteur est affiché (global.css, src/scripts/sale-mode.ts).
 // Toute la carte mène à la fiche ; favori et ajout rapide au panier restent sur la photo.
 import Icon from './ui/Icon.astro';
 import ProductImage from './ui/ProductImage.astro';
-import { canBuyOnline, cartPayload, lowestVariant, productUrl, type Brand, type Category, type Product } from '../lib/catalog';
+import { canBuyOnline, cartPayload, modeOffers, productUrl, type Brand, type Category, type Product } from '../lib/catalog';
+import { SALE_MODE_IN, SALE_MODES, type SaleMode } from '../lib/sale-modes';
 import { BADGE_LABELS, STATUS_LABELS, formatPrice } from '../lib/format';
 
 interface Props {
@@ -17,12 +20,24 @@ interface Props {
 const { product, category, brand, tint } = Astro.props;
 const p = product.data;
 const href = productUrl(product);
-const variant = lowestVariant(product);
-const prices = p.variants.map((v) => v.price);
-const min = Math.min(...prices);
-const max = Math.max(...prices);
 const amount = (n: number) => formatPrice(n).replace(/\s*FCFA$/, '');
-const priceText = min === max ? formatPrice(min) : `${amount(min)}-${amount(max)} FCFA`;
+const priceRange = (prices: number[]) => {
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  return min === max ? formatPrice(min) : `${amount(min)}-${amount(max)} FCFA`;
+};
+// Par mode : fourchette de prix, formats proposés (séparés par « · ») et quantité minimale.
+const modes = SALE_MODES.map((mode) => {
+  const offers = modeOffers(product, mode);
+  const variantLabel = (id: string) => p.variants.find((v) => v.id === id)?.label ?? id;
+  const formats = offers.map((o) => {
+    const label = variantLabel(o.variantId);
+    if (mode === 'carton') return o.units ? `${label} (×${o.units})` : label;
+    return o.min > 1 ? `${label} (min. ${o.min})` : label;
+  });
+  return { mode, offers, price: offers.length ? priceRange(offers.map((o) => o.price)) : '', formats };
+});
+const modeLabel = (mode: SaleMode) => ({ unite: '', carton: ' le carton', gros: ' en gros' })[mode];
 
 // Meilleure remise parmi les formats en promotion (prix barré).
 const promo = p.variants
@@ -96,13 +111,30 @@ const buyable = canBuyOnline(product);
       )
     }
 
-    <p class="mt-2 text-base font-extrabold tracking-tight text-ink sm:text-xl">{p.status === 'devis' ? 'Prix sur devis' : priceText}</p>
-
-    <p class="mt-0.5 text-[13px] text-ink">
-      Format : {variant.label}
-      {p.variants.length > 1 && <span class="text-muted"> +{p.variants.length - 1}</span>}
-      {p.sold > 0 && <span class="text-muted"> · {p.sold.toLocaleString('fr-FR')} vendu{p.sold > 1 ? 's' : ''}</span>}
-    </p>
+    {
+      p.status === 'devis' ? (
+        <p class="mt-2 text-base font-extrabold tracking-tight text-ink sm:text-xl">Prix sur devis</p>
+      ) : (
+        modes.map((m) => (
+          <div data-mode-price={m.mode}>
+            {m.offers.length ? (
+              <>
+                <p class="mt-2 text-base font-extrabold tracking-tight text-ink sm:text-xl">
+                  {m.price}
+                  {m.mode !== 'unite' && <span class="text-xs font-semibold text-muted">{modeLabel(m.mode)}</span>}
+                </p>
+                <p class="mt-0.5 line-clamp-2 text-[13px] text-ink">
+                  {m.formats.length > 1 ? 'Formats' : 'Format'} : {m.formats.join(' · ')}
+                </p>
+              </>
+            ) : (
+              <p class="mt-2 text-sm font-semibold text-muted">Pas de vente {SALE_MODE_IN[m.mode]}</p>
+            )}
+          </div>
+        ))
+      )
+    }
+    {p.sold > 0 && <p class="text-[13px] text-muted">{p.sold.toLocaleString('fr-FR')} vendu{p.sold > 1 ? 's' : ''}</p>}
 
     <p class="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted">
       <Icon name="check" size={14} class="text-brand-600" />
@@ -111,21 +143,29 @@ const buyable = canBuyOnline(product);
       <span class="inline-flex items-center gap-1">· <span class:list={['inline-block size-1.5 rounded-full', statusColor]} />{STATUS_LABELS[p.status]}</span>
     </p>
 
-    <div class="relative z-10 mt-auto pt-3">
-      {
-        buyable ? (
-          <button
-            type="button"
-            class="btn btn-primary btn-sm w-full"
-            data-add-to-cart={cartPayload(product, category.data.color)}
-            aria-label={`Ajouter ${p.name} (${variant.label}) au panier`}
-          >
-            <Icon name="plus" size={16} />Ajouter
-          </button>
-        ) : p.status === 'devis' ? (
+    {
+      buyable ? (
+        modes.map((m) => (
+          <div class="relative z-10 mt-auto pt-3" data-mode-price={m.mode}>
+            {m.offers.length ? (
+              <button
+                type="button"
+                class="btn btn-primary btn-sm w-full"
+                data-add-to-cart={cartPayload(product, category.data.color, { mode: m.mode })}
+                aria-label={`Ajouter ${p.name} (${m.offers[0].label}) au panier`}
+              >
+                <Icon name="plus" size={16} />Ajouter
+              </button>
+            ) : (
+              <a href={href} class="btn btn-secondary btn-sm w-full">Voir les formats</a>
+            )}
+          </div>
+        ))
+      ) : p.status === 'devis' ? (
+        <div class="relative z-10 mt-auto pt-3">
           <a href={`/b2b?produit=${encodeURIComponent(p.name)}#devis`} class="btn btn-secondary btn-sm w-full">Demander un devis</a>
-        ) : null
-      }
-    </div>
+        </div>
+      ) : null
+    }
   </div>
 </article>

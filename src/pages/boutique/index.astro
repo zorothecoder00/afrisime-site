@@ -5,10 +5,12 @@
 // (côté navigateur) et reflétés dans l'URL, donc partageables.
 import Layout from '../../layouts/Layout.astro';
 import ProductCard from '../../components/ProductCard.astro';
+import CartBar from '../../components/CartBar.astro';
+import SaleModeSwitch from '../../components/SaleModeSwitch.astro';
 import { cardTint } from '../../lib/tints';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
 import Icon, { type IconName } from '../../components/ui/Icon.astro';
-import { categoryFamily, categoryTree, getCatalog, lowestVariant, topCategories } from '../../lib/catalog';
+import { categoryFamily, categoryTree, getCatalog, lowestVariant, modeOffers, topCategories } from '../../lib/catalog';
 import { STATUS_LABELS } from '../../lib/format';
 
 const { products, categories, brands, categoryOf, brandOf } = await getCatalog();
@@ -185,6 +187,11 @@ const legend = 'text-sm font-extrabold text-ink';
           <p id="resultats" class="text-sm text-muted" aria-live="polite" data-result-count>{products.length} produits</p>
         </div>
 
+        <!-- Unité / Carton / Gros : les prix affichés et ajoutés au panier suivent ce choix. -->
+        <div class="mt-3 rounded-xl bg-accent-100/60 p-3">
+          <SaleModeSwitch />
+        </div>
+
         <div class="relative mt-3 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="radiogroup" aria-label="Trier par" data-sort>
           {
             sorts.map((s) => (
@@ -225,6 +232,8 @@ const legend = 'text-sm font-extrabold text-ink';
                 data-categorie={[cat.id, cat.data.parentId].filter(Boolean).join(' ')}
                 data-marque={brand.id}
                 data-price={lowestVariant(p).price}
+                data-price-carton={modeOffers(p, 'carton')[0]?.price}
+                data-price-gros={modeOffers(p, 'gros')[0]?.price}
                 data-dispo={p.data.status}
                 data-badge={p.data.badges.join(' ')}
                 data-format={p.data.variants.map((v) => v.unit).join(' ')}
@@ -255,6 +264,7 @@ const legend = 'text-sm font-extrabold text-ink';
       <nav aria-label="Pagination" class="mt-8 flex flex-wrap items-center justify-center gap-1.5" data-pagination></nav>
     </section>
   </div>
+  <CartBar />
 </Layout>
 
 <style>
@@ -270,6 +280,7 @@ const legend = 'text-sm font-extrabold text-ink';
 <script>
   import { searchScore } from '../../lib/search';
   import { track } from '../../scripts/analytics';
+  import { getSaleMode } from '../../scripts/sale-mode';
 
   const PAGE_SIZE = 12;
   const MULTI = ['categorie', 'marque', 'dispo', 'format', 'origine', 'badge'] as const;
@@ -349,6 +360,13 @@ const legend = 'text-sm font-extrabold text-ink';
   let lastTrackedQuery = '';
   let logTimer: number | undefined;
 
+  /** Prix « à partir de » dans le mode de vente choisi (Unité / Carton / Gros). */
+  function priceOf(el: HTMLElement) {
+    const mode = getSaleMode();
+    const value = mode === 'unite' ? el.dataset.price : mode === 'carton' ? el.dataset.priceCarton : el.dataset.priceGros;
+    return value ? Number(value) : Infinity;
+  }
+
   function render() {
     const state = readState();
     const min = Number(state.prixMin) || 0;
@@ -358,7 +376,7 @@ const legend = 'text-sm font-extrabold text-ink';
       .map((el) => ({ el, score: searchScore(state.q, el.dataset.search!) }))
       .filter(({ el, score }) => {
         if (state.q && score === 0) return false;
-        const price = Number(el.dataset.price);
+        const price = priceOf(el);
         if (price < min || price > max) return false;
         return MULTI.every((key) => {
           const wanted = state.multi[key];
@@ -373,8 +391,9 @@ const legend = 'text-sm font-extrabold text-ink';
       pertinence: (a, b) => b.score - a.score || num(b.el, 'popularity') - num(a.el, 'popularity'),
       popularite: (a, b) => num(b.el, 'popularity') - num(a.el, 'popularity'),
       nouveautes: (a, b) => num(b.el, 'created') - num(a.el, 'created'),
-      'prix-asc': (a, b) => num(a.el, 'price') - num(b.el, 'price'),
-      'prix-desc': (a, b) => num(b.el, 'price') - num(a.el, 'price'),
+      'prix-asc': (a, b) => priceOf(a.el) - priceOf(b.el),
+      // Produits sans prix dans le mode choisi : toujours en fin de liste.
+      'prix-desc': (a, b) => (Number.isFinite(priceOf(b.el)) ? priceOf(b.el) : -1) - (Number.isFinite(priceOf(a.el)) ? priceOf(a.el) : -1),
     };
     scored.sort(sorters[state.sort] ?? sorters.popularite);
 
@@ -511,5 +530,7 @@ const legend = 'text-sm font-extrabold text-ink';
   );
 
   syncInputs(readState());
+  // Changer de mode (Unité / Carton / Gros) change les prix : le tri par prix est refait.
+  document.addEventListener('afs:sale-mode', () => render());
   render();
 </script>

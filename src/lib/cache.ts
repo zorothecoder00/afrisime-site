@@ -1,7 +1,11 @@
 // Cache mémoire de courte durée, par instance serveur, pour les lectures fréquentes
 // (catalogue, paramètres, contenus). Une modification dans le back-office vide le cache
 // de l'instance qui l'a faite ; les autres instances se mettent à jour au plus tard après `ttlMs`.
-// Les pages publiques sont en plus mises en cache par le CDN (voir src/middleware.ts).
+// Les pages publiques sont en plus mises en cache par le CDN (voir src/middleware.ts) : elles
+// portent l'étiquette PUBLIC_PAGES_TAG, et toute modification les retire aussi du CDN.
+import { dangerouslyDeleteByTag, waitUntil } from '@vercel/functions';
+
+export const PUBLIC_PAGES_TAG = 'pages-publiques';
 
 const store = new Map<string, { expires: number; value: Promise<unknown> }>();
 
@@ -18,4 +22,16 @@ export function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): P
 /** Vide les entrées dont la clé commence par `prefix` (tout le cache sans argument). */
 export function invalidate(prefix = '') {
   for (const key of store.keys()) if (key.startsWith(prefix)) store.delete(key);
+  purgePublicPages();
+}
+
+/**
+ * Retire les pages publiques du cache CDN de Vercel : la modification (photo, prix, texte…) est
+ * visible dès la visite suivante. Une seconde purge, quand les caches mémoire des autres
+ * instances ont expiré, évite qu'une page rendue entre-temps avec d'anciennes données reste en cache.
+ * Sans effet en local (pas de CDN).
+ */
+function purgePublicPages() {
+  const purge = () => dangerouslyDeleteByTag(PUBLIC_PAGES_TAG).catch((err: unknown) => console.warn('[cache] purge CDN impossible', err));
+  waitUntil(purge().then(() => new Promise((r) => setTimeout(r, 35_000))).then(purge));
 }

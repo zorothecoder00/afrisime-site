@@ -1,0 +1,27 @@
+---
+// Choix du mode de vente (Unité / Carton / Gros) : les prix affichés et les articles ajoutés au
+// panier suivent ce choix, mémorisé dans le navigateur (src/scripts/sale-mode.ts).
+import { SALE_MODES, type SaleMode } from '../lib/sale-modes';
+
+interface Props {
+  /** Modes proposés (fiche produit : ceux du produit). Par défaut : les trois. */
+  modes?: readonly SaleMode[];
+}
+const { modes = SALE_MODES } = Astro.props;
+const labels: Record<SaleMode, string> = { unite: 'À l’unité', carton: 'Au carton', gros: 'En gros' };
+---
+
+<fieldset class="flex flex-wrap items-center gap-2">
+  <legend class="sr-only">Acheter</legend>
+  <span class="text-sm font-bold text-ink" aria-hidden="true">Acheter :</span>
+  {
+    modes.map((mode) => (
+      <label class="cursor-pointer">
+        <input type="radio" name="sale-mode" value={mode} data-sale-mode-switch checked={mode === 'unite'} class="peer sr-only" />
+        <span class="inline-block rounded-full border-2 border-line bg-white px-4 py-1.5 text-sm font-bold text-ink transition hover:border-brand-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500">
+          {labels[mode]}
+        </span>
+      </label>
+    ))
+  }
+</fieldset>

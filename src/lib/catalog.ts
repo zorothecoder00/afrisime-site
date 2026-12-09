@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant } from '../db/schema';
 import { cached, invalidate } from './cache';
 import { db } from './db';
+import { allOffers, offerFor, type Offer, type SaleMode } from './sale-modes';
 
 export type ImageRef = { id: string; alt: string; width: number | null; height: number | null };
 
@@ -203,15 +204,25 @@ export function unitPriceFor(variant: ProductVariant, isPro: boolean) {
   return isPro && variant.proPrice && variant.proPrice < variant.price ? variant.proPrice : variant.price;
 }
 
-/** Données minimales passées au bouton « Ajouter au panier ». */
-export function cartPayload(p: Product, color: string, defaultVariant = lowestVariant(p).id) {
+/** Offres d'un produit dans un mode de vente (unité, carton, gros), de la moins chère à la plus chère. */
+export function modeOffers(p: Product, mode: SaleMode): Offer[] {
+  return p.data.variants.flatMap((v) => offerFor(v, mode) ?? []).sort((a, b) => a.price - b.price);
+}
+
+/**
+ * Données passées au bouton « Ajouter au panier » : toutes les offres du produit (unité, carton,
+ * gros). Le bouton ajoute l'offre du mode `mode` pour le format choisi (le moins cher par défaut).
+ */
+export function cartPayload(p: Product, color: string, options: { mode?: SaleMode; defaultVariant?: string } = {}) {
+  const mode = options.mode ?? 'unite';
   return JSON.stringify({
     productId: p.id,
     name: p.data.name,
     slug: p.slug,
     color,
     image: p.data.images[0]?.id ?? null,
-    defaultVariant,
-    variants: p.data.variants.map((v) => ({ id: v.id, label: v.label, price: v.price })),
+    mode,
+    defaultVariant: options.defaultVariant ?? modeOffers(p, mode)[0]?.variantId ?? lowestVariant(p).id,
+    variants: allOffers(p.data.variants).map(({ id, variantId, mode, label, price, min, max }) => ({ id, variantId, mode, label, price, min, max })),
   });
 }

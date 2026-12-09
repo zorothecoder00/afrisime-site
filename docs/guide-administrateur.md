@@ -52,11 +52,16 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
 
 1. **Identité** : nom, référence (SKU unique), catégorie, marque (facultative), résumé, description.
 2. **Formats et prix** : une ligne par format (Sac 5 kg, Carton de 12…) avec son prix. *Prix barré* = ancien prix affiché barré (promotion). *Prix pro* = prix réservé aux comptes pro validés. Une colonne supplémentaire par **type de prix** (ex. *Prix à crédit*) : laissez-la vide si le format n'est pas proposé à ce prix. L'identifiant du format sert à l'ERP (SKU du format = SKU produit + « - » + identifiant).
+   **Unité, carton et gros** : en boutique, le client choisit « À l'unité », « Au carton » ou « En gros » ; les prix affichés et ajoutés au panier suivent ce choix. Pour chaque format :
+   - *Unité* : le prix est la colonne « Prix » ; *Qté min / max* = quantités autorisées par commande.
+   - *Carton* : prix du carton, nombre d'articles par carton, quantités min / max (en cartons). Prix vide = pas de vente au carton.
+   - *Gros* : prix par article, quantités min / max (ex. min 50). Prix vide = pas de vente en gros.
+   Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites. Pour l'ERP, le SKU d'une ligne carton ou gros se termine par « -CARTON » ou « -GROS ».
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
 4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges.
 5. **SEO** : titre et description pour Google (facultatif).
 
-Les modifications sont visibles sur le site **en moins d'une minute**. Changer l'adresse d'un produit crée automatiquement une redirection depuis l'ancienne. Pour retirer un produit temporairement, décochez « Visible sur le site » plutôt que de le supprimer.
+Les modifications sont visibles sur le site **en moins d'une minute** (photos comprises : les pages de la boutique sont retirées du cache dès l'enregistrement). Changer l'adresse d'un produit crée automatiquement une redirection depuis l'ancienne. Pour retirer un produit temporairement, décochez « Visible sur le site » plutôt que de le supprimer.
 
 **Catégories** et **Marques** (super administrateur, e-commerce manager, administrateur web) : ajout, modification, suppression ; nom, ordre d'affichage, couleur, icône et image (catégories), logo (marques). L'image ou le logo peut être remplacé ou retiré (« Retirer »). Une catégorie peut être rangée dans un **rayon principal** (catégorie parente) : c'est une **sous-catégorie** (ex. Épicerie › Riz), sur un seul niveau. Dans la boutique, les pastilles de rayon montrent les rayons principaux, chaque rayon affiche aussi les produits de ses sous-catégories, et le filtre Catégories les présente en arborescence. Une catégorie utilisée par des produits ne peut pas être supprimée, ni un rayon qui a des sous-catégories. Les **marques** sont les vôtres : le site n'en fournit aucune. Supprimer une marque la retire des produits qui l'utilisent (ils restent en vente, sans marque). Tant qu'aucune marque n'existe, le bloc « Nos marques » de l'accueil et le filtre Marques de la boutique sont masqués.
 

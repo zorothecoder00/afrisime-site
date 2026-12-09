@@ -1,0 +1,37 @@
+---
+// Bande du panier, fixée en bas de l'écran (boutique) : nombre d'articles, total et accès au
+// panier. Masquée tant que le panier est vide ; mise à jour à chaque ajout.
+import Icon from './ui/Icon.astro';
+---
+
+<div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur" data-cart-bar hidden>
+  <div class="container-page flex items-center gap-3 py-3">
+    <span class="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+      <Icon name="cart" size={20} />
+    </span>
+    <p class="min-w-0 flex-1 text-sm leading-tight">
+      <span class="block font-bold text-ink" data-cart-bar-count></span>
+      <span class="block text-muted">Total : <strong class="text-ink" data-cart-bar-total></strong></span>
+    </p>
+    <a href="/commande" class="btn btn-secondary btn-sm hidden sm:inline-flex">Commander</a>
+    <a href="/panier" class="btn btn-primary btn-sm">Voir le panier</a>
+  </div>
+</div>
+
+<script>
+  import { formatPrice } from '../lib/format';
+  import { cart } from '../scripts/cart';
+
+  const bar = document.querySelector<HTMLElement>('[data-cart-bar]')!;
+  function render() {
+    const count = cart.count();
+    bar.hidden = count === 0;
+    // Laisse la place à la bande en bas de page.
+    document.body.style.paddingBottom = count ? '4.5rem' : '';
+    bar.querySelector('[data-cart-bar-count]')!.textContent = `${count} article${count > 1 ? 's' : ''} dans votre panier`;
+    bar.querySelector('[data-cart-bar-total]')!.textContent = formatPrice(cart.subtotal());
+  }
+  document.addEventListener('afs:cart', render);
+  window.addEventListener('storage', render);
+  render();
+</script>

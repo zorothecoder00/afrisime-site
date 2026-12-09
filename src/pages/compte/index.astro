@@ -169,7 +169,7 @@ const orderUrl = (o: (typeof orders)[number]) => `/commande/confirmation?n=${enc
         return;
       }
       for (const l of q.lines) {
-        cart.add({ productId: l.productId, variantId: l.variantId, name: l.productName, variantLabel: l.variantLabel, price: l.unitPrice, slug: l.slug, color: l.color, image: l.image }, l.quantity);
+        cart.add({ productId: l.productId, variantId: l.variantId, name: l.productName, variantLabel: l.variantLabel, price: l.unitPrice, slug: l.slug, color: l.color, image: l.image, min: l.min, max: l.max }, l.quantity);
       }
       if (q.problems.length) {
         status.textContent = q.problems.join(' ');

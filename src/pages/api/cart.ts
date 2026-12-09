@@ -21,6 +21,9 @@ async function resolve(raw: unknown, user: App.Locals['user']) {
     slug: l.slug,
     color: l.color,
     image: l.image,
+    brandName: l.brandName,
+    min: l.min,
+    max: l.max,
   }));
   const saved = lines.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity }));
   return { saved, items };

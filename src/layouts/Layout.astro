@@ -45,6 +45,13 @@ const structuredJson = JSON.stringify(structured).replace(/</g, '\\u003c');
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <!-- Mode de vente mémorisé (Unité / Carton / Gros), posé avant l'affichage pour éviter un saut des prix. -->
+    <script is:inline>
+      try {
+        var m = localStorage.getItem('afs-sale-mode');
+        if (m === 'carton' || m === 'gros') document.documentElement.dataset.saleMode = m;
+      } catch (e) {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
@@ -86,6 +93,7 @@ const structuredJson = JSON.stringify(structured).replace(/</g, '\\u003c');
     <ConsentBanner />
     <script>
       import '../scripts/cart';
+      import '../scripts/sale-mode';
       import '../scripts/forms';
       import '../scripts/favorites';
       import { loadTagManager } from '../scripts/analytics';

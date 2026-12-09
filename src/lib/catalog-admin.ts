@@ -1,11 +1,41 @@
 // Lecture et validation du formulaire produit du back-office.
 import type { ProductFeature, ProductVariant, products } from '../db/schema';
 import { bool, int, isSlug, optionalStr, rows, slugify, str } from './admin';
+import { MAX_QTY } from './sale-modes';
 
 export const PRODUCT_STATUSES = ['disponible', 'sur-commande', 'indisponible', 'devis'] as const;
 export const PRODUCT_BADGES = ['nouveau', 'promotion', 'populaire', 'rupture', 'b2b', 'sur-commande'] as const;
 
 type ProductInsert = typeof products.$inferInsert;
+
+/** Nombre entier positif saisi, undefined si vide, NaN si invalide. */
+function positiveInt(value: string | undefined) {
+  if (!value) return undefined;
+  const n = Number(value.replace(/\s/g, ''));
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
+
+/** Lit les colonnes Unité / Carton / Gros d'un format ; renvoie un message d'erreur éventuel. */
+function parseSale(r: Record<string, string>, variant: ProductVariant): string | undefined {
+  const sale: NonNullable<ProductVariant['sale']> = {};
+  const labels = { unite: 'unité', carton: 'carton', gros: 'gros' } as const;
+  for (const mode of ['unite', 'carton', 'gros'] as const) {
+    const price = mode === 'unite' ? undefined : positiveInt(r[`${mode}_price`]);
+    const units = mode === 'carton' ? positiveInt(r.carton_units) : undefined;
+    const min = positiveInt(r[`${mode}_min`]);
+    const max = positiveInt(r[`${mode}_max`]);
+    if ([price, units, min, max].some((n) => Number.isNaN(n))) return `les valeurs ${labels[mode]} doivent être des nombres entiers positifs.`;
+    if (min !== undefined && max !== undefined && min > max) return `${labels[mode]} : la quantité minimale dépasse la maximale.`;
+    if (max !== undefined && max > MAX_QTY) return `${labels[mode]} : quantité maximale limitée à ${MAX_QTY}.`;
+    if (mode !== 'unite' && price === undefined) {
+      if (units !== undefined || min !== undefined || max !== undefined) return `indiquez le prix ${mode === 'carton' ? 'du carton' : 'de gros'}, ou videz ses quantités.`;
+      continue;
+    }
+    const option = Object.fromEntries(Object.entries({ price, units, min, max }).filter(([, v]) => v !== undefined));
+    if (Object.keys(option).length) sale[mode] = option;
+  }
+  if (Object.keys(sale).length) variant.sale = sale;
+}
 
 export function parseProductForm(form: FormData) {
   const errors: Record<string, string> = {};
@@ -35,6 +65,9 @@ export function parseProductForm(form: FormData) {
       .map(([key, value]) => [key.slice(3), Math.round(Number(value))] as const);
     if (prices.some(([, value]) => !(value > 0))) errors.variants = `Format « ${r.label} » : les prix par type doivent être des montants positifs.`;
     if (prices.length) variant.prices = Object.fromEntries(prices);
+    // Vente à l'unité, au carton et en gros (colonnes « unite_* », « carton_* », « gros_* »).
+    const saleError = parseSale(r, variant);
+    if (saleError) errors.variants = `Format « ${r.label || i + 1} » : ${saleError}`;
     if (!r.label || !Number.isFinite(price) || price < 0) errors.variants = `Format ${i + 1} : libellé et prix sont obligatoires.`;
     else if (seenVariantIds.has(id)) errors.variants = `Deux formats ont le même identifiant « ${id} ».`;
     else if (variant.compareAtPrice !== undefined && !(variant.compareAtPrice > variant.price)) errors.variants = `Format « ${r.label} » : le prix barré doit être supérieur au prix.`;
