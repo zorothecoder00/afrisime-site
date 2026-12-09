@@ -1,7 +1,7 @@
 // 1. Lit la session là où elle sert (/compte, /admin, /api) et protège les espaces privés :
 //    /compte (clients connectés) et /admin (équipe AfriSime, double authentification obligatoire).
 // 2. Met en cache CDN les pages publiques : elles ne dépendent pas du visiteur. Une modification
-//    faite dans le back-office est visible au plus tard après PUBLIC_CACHE_SECONDS.
+//    faite dans le back-office retire ces pages du cache (src/lib/cache.ts) ; à défaut, elle est visible au plus tard après 2 × PUBLIC_CACHE_SECONDS.
 import { defineMiddleware } from 'astro:middleware';
 import { addCacheTag } from '@vercel/functions';
 import { auth } from './lib/auth';
@@ -63,7 +63,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     !response.headers.has('Set-Cookie') &&
     (response.headers.get('Content-Type') ?? '').includes('text/html')
   ) {
-    response.headers.set('Cache-Control', `public, max-age=0, s-maxage=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=600`);
+    response.headers.set('Cache-Control', `public, max-age=0, s-maxage=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=${PUBLIC_CACHE_SECONDS}`);
     // Étiquette CDN : la page est purgée à chaque modification faite dans le back-office (src/lib/cache.ts).
     await addCacheTag(PUBLIC_PAGES_TAG);
   } else if (startsWithAny(path, ['/panier', '/commande', '/suivi']) && !response.headers.has('Cache-Control')) {

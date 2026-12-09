@@ -26,7 +26,8 @@ const priceRange = (prices: number[]) => {
   const max = Math.max(...prices);
   return min === max ? formatPrice(min) : `${amount(min)}-${amount(max)} FCFA`;
 };
-// Par mode : fourchette de prix, formats proposés (séparés par « · ») et quantité minimale.
+// Par mode : fourchette de prix, formats proposés et quantité minimale. Jusqu'à 3 formats, tous sont
+// listés (séparés par « · ») ; au-delà, les 3 premiers suivis de « … » (liste complète au survol).
 const modes = SALE_MODES.map((mode) => {
   const offers = modeOffers(product, mode);
   const variantLabel = (id: string) => p.variants.find((v) => v.id === id)?.label ?? id;
@@ -35,7 +36,8 @@ const modes = SALE_MODES.map((mode) => {
     if (mode === 'carton') return o.units ? `${label} (×${o.units})` : label;
     return o.min > 1 ? `${label} (min. ${o.min})` : label;
   });
-  return { mode, offers, price: offers.length ? priceRange(offers.map((o) => o.price)) : '', formats };
+  const formatsText = formats.length <= 3 ? formats.join(' · ') : `${formats.slice(0, 3).join(' · ')} · …`;
+  return { mode, offers, price: offers.length ? priceRange(offers.map((o) => o.price)) : '', formats, formatsText };
 });
 const modeLabel = (mode: SaleMode) => ({ unite: '', carton: ' le carton', gros: ' en gros' })[mode];
 
@@ -123,8 +125,8 @@ const buyable = canBuyOnline(product);
                   {m.price}
                   {m.mode !== 'unite' && <span class="text-xs font-semibold text-muted">{modeLabel(m.mode)}</span>}
                 </p>
-                <p class="mt-0.5 line-clamp-2 text-[13px] text-ink">
-                  {m.formats.length > 1 ? 'Formats' : 'Format'} : {m.formats.join(' · ')}
+                <p class="mt-0.5 text-[13px] text-ink" title={m.formats.length > 3 ? m.formats.join(' · ') : undefined}>
+                  {m.formats.length > 1 ? 'Formats' : 'Format'} : {m.formatsText}
                 </p>
               </>
             ) : (
