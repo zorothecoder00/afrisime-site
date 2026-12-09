@@ -34,13 +34,36 @@ const mandatory = staff && !user.twoFactorEnabled;
             <p class="mt-2 text-muted">
               <strong class="text-brand-700">Activée.</strong> Un code de votre application d'authentification vous est demandé à chaque connexion.
             </p>
-            {!staff && (
-              <form method="post" class="mt-4 space-y-4" data-disable-2fa novalidate>
+            <div data-enabled-actions>
+              <form method="post" class="mt-6 space-y-4 border-t border-line pt-5" data-backup-2fa novalidate>
+                <h3 class="font-semibold">Nouveaux codes de secours</h3>
+                <p class="text-sm text-muted">Les anciens codes ne fonctionneront plus.</p>
                 <p data-form-status hidden tabindex="-1" />
                 <Field name="password" label="Mot de passe actuel" type="password" required autocomplete="current-password" />
-                <button type="submit" class="btn btn-secondary">Désactiver</button>
+                <button type="submit" class="btn btn-secondary">Générer de nouveaux codes</button>
               </form>
-            )}
+              <ul class="mt-4 grid max-w-xs grid-cols-2 gap-1 font-mono text-sm" data-new-backup-codes hidden />
+
+              {staff ? (
+                <form method="post" class="mt-6 space-y-4 border-t border-line pt-5" data-reset-2fa novalidate>
+                  <h3 class="font-semibold">Changer d'application ou de téléphone</h3>
+                  <p class="text-sm text-muted">
+                    Une nouvelle clé est créée : l'ancienne application et les anciens codes de secours ne fonctionneront plus. Terminez l'activation
+                    sur cette page, sinon l'accès au back-office restera bloqué jusqu'à la réactivation.
+                  </p>
+                  <p data-form-status hidden tabindex="-1" />
+                  <Field name="password" label="Mot de passe actuel" type="password" required autocomplete="current-password" />
+                  <button type="submit" class="btn btn-secondary">Réinitialiser la double authentification</button>
+                </form>
+              ) : (
+                <form method="post" class="mt-6 space-y-4 border-t border-line pt-5" data-disable-2fa novalidate>
+                  <h3 class="font-semibold">Désactiver la double authentification</h3>
+                  <p data-form-status hidden tabindex="-1" />
+                  <Field name="password" label="Mot de passe actuel" type="password" required autocomplete="current-password" />
+                  <button type="submit" class="btn btn-secondary">Désactiver</button>
+                </form>
+              )}
+            </div>
           </div>
         ) : (
           <div>
@@ -53,31 +76,31 @@ const mandatory = staff && !user.twoFactorEnabled;
               <Field name="password" label="Mot de passe actuel" type="password" required autocomplete="current-password" />
               <button type="submit" class="btn btn-primary">Activer</button>
             </form>
-
-            <div class="mt-6 space-y-5" data-setup hidden>
-              <ol class="list-decimal space-y-2 pl-5 text-sm">
-                <li>Scannez ce QR code avec votre application d'authentification.</li>
-                <li>Conservez les codes de secours en lieu sûr : ils permettent de vous connecter si vous perdez votre téléphone.</li>
-                <li>Saisissez le code à 6 chiffres affiché par l'application pour terminer.</li>
-              </ol>
-              <div class="flex flex-col gap-5 sm:flex-row">
-                <div class="size-44 shrink-0 rounded-xl border border-line bg-white p-2" data-qr />
-                <div class="min-w-0">
-                  <p class="text-sm text-muted">Impossible de scanner ? Saisissez cette clé :</p>
-                  <code class="mt-1 block break-all rounded-lg bg-canvas p-2 text-sm" data-secret />
-                  <p class="mt-4 text-sm font-semibold">Codes de secours</p>
-                  <ul class="mt-1 grid grid-cols-2 gap-1 font-mono text-sm" data-backup-codes />
-                </div>
-              </div>
-              <form method="post" class="space-y-4" data-confirm-2fa data-next={staff ? '/admin' : '/compte?securite=1'} novalidate>
-                <p data-form-status hidden tabindex="-1" />
-                <Field name="code" label="Code à 6 chiffres" required autocomplete="one-time-code" inputmode="numeric" />
-                <button type="submit" class="btn btn-primary">Terminer l'activation</button>
-              </form>
-            </div>
           </div>
         )
       }
+
+      <div class="mt-6 space-y-5" data-setup hidden>
+        <ol class="list-decimal space-y-2 pl-5 text-sm">
+          <li>Scannez ce QR code avec votre application d'authentification.</li>
+          <li>Conservez les codes de secours en lieu sûr : ils permettent de vous connecter si vous perdez votre téléphone.</li>
+          <li>Saisissez le code à 6 chiffres affiché par l'application pour terminer.</li>
+        </ol>
+        <div class="flex flex-col gap-5 sm:flex-row">
+          <div class="size-44 shrink-0 rounded-xl border border-line bg-white p-2" data-qr />
+          <div class="min-w-0">
+            <p class="text-sm text-muted">Impossible de scanner ? Saisissez cette clé :</p>
+            <code class="mt-1 block break-all rounded-lg bg-canvas p-2 text-sm" data-secret />
+            <p class="mt-4 text-sm font-semibold">Codes de secours</p>
+            <ul class="mt-1 grid grid-cols-2 gap-1 font-mono text-sm" data-backup-codes />
+          </div>
+        </div>
+        <form method="post" class="space-y-4" data-confirm-2fa data-next={staff ? '/admin' : '/compte?securite=1'} novalidate>
+          <p data-form-status hidden tabindex="-1" />
+          <Field name="code" label="Code à 6 chiffres" required autocomplete="one-time-code" inputmode="numeric" />
+          <button type="submit" class="btn btn-primary">Terminer l'activation</button>
+        </form>
+      </div>
     </section>
 
     <section class:list={['card p-6', cardTint(2)]} aria-labelledby="titre-mdp">
@@ -97,20 +120,49 @@ const mandatory = staff && !user.twoFactorEnabled;
   import { authClient } from '../../lib/auth-client';
   import { bindForm, errorMessage, showStatus } from '../../scripts/auth-forms';
 
+  const setup = document.querySelector<HTMLElement>('[data-setup]')!;
+  const codeItems = (codes: string[]) => codes.map((code) => Object.assign(document.createElement('li'), { textContent: code }));
+
+  /** Crée une nouvelle clé TOTP et affiche le QR code, la clé et les codes de secours. */
+  async function startSetup(password: string, hide: HTMLElement): Promise<string | void> {
+    const { data: result, error } = await authClient.twoFactor.enable({ password });
+    if (error || !result || !('totpURI' in result)) return errorMessage(error);
+    setup.querySelector('[data-qr]')!.innerHTML = renderSVG(result.totpURI);
+    setup.querySelector('[data-secret]')!.textContent = new URL(result.totpURI).searchParams.get('secret');
+    setup.querySelector('[data-backup-codes]')!.replaceChildren(...codeItems(result.backupCodes));
+    hide.hidden = true;
+    setup.hidden = false;
+    setup.querySelector<HTMLInputElement>('[name="code"]')?.focus();
+  }
+
   const enableForm = document.querySelector<HTMLFormElement>('form[data-enable-2fa]');
-  const setup = document.querySelector<HTMLElement>('[data-setup]');
-  if (enableForm && setup) {
-    bindForm(enableForm, async (data) => {
-      const { data: result, error } = await authClient.twoFactor.enable({ password: String(data.get('password') ?? '') });
-      if (error || !result || !('totpURI' in result)) return errorMessage(error);
-      setup.querySelector('[data-qr]')!.innerHTML = renderSVG(result.totpURI);
-      setup.querySelector('[data-secret]')!.textContent = new URL(result.totpURI).searchParams.get('secret');
-      setup.querySelector('[data-backup-codes]')!.replaceChildren(
-        ...result.backupCodes.map((code: string) => Object.assign(document.createElement('li'), { textContent: code })),
-      );
-      enableForm.hidden = true;
-      setup.hidden = false;
-      setup.querySelector<HTMLInputElement>('[name="code"]')?.focus();
+  if (enableForm) bindForm(enableForm, (data) => startSetup(String(data.get('password') ?? ''), enableForm));
+
+  // Équipe : remplacer la clé (téléphone perdu ou changé). L'ancienne clé est supprimée puis une
+  // nouvelle est générée ; tant qu'elle n'est pas confirmée, le back-office reste inaccessible.
+  const resetForm = document.querySelector<HTMLFormElement>('form[data-reset-2fa]');
+  if (resetForm) {
+    bindForm(resetForm, async (data) => {
+      if (!confirm('Remplacer la clé de double authentification ? L’ancienne application ne fonctionnera plus.')) return;
+      const password = String(data.get('password') ?? '');
+      const { error } = await authClient.twoFactor.disable({ password });
+      if (error) return errorMessage(error);
+      const failed = await startSetup(password, document.querySelector<HTMLElement>('[data-enabled-actions]')!);
+      // La clé a déjà été supprimée : recharger affiche le formulaire d'activation.
+      if (failed) location.reload();
+    });
+  }
+
+  const backupForm = document.querySelector<HTMLFormElement>('form[data-backup-2fa]');
+  const newCodes = document.querySelector<HTMLElement>('[data-new-backup-codes]');
+  if (backupForm && newCodes) {
+    bindForm(backupForm, async (data) => {
+      const { data: result, error } = await authClient.twoFactor.generateBackupCodes({ password: String(data.get('password') ?? '') });
+      if (error || !result) return errorMessage(error);
+      newCodes.replaceChildren(...codeItems(result.backupCodes));
+      newCodes.hidden = false;
+      backupForm.reset();
+      showStatus(backupForm, 'success', 'Nouveaux codes générés : conservez-les en lieu sûr, ils ne seront plus affichés.');
     });
   }
 

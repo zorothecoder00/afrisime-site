@@ -13,6 +13,7 @@ const IMMEDIATE_ALERTS: Record<string, string> = {
   'role-modifie': 'Rôle d’un compte modifié',
   'compte-equipe-cree': 'Nouveau compte de l’équipe',
   'compte-bloque': 'Compte bloqué',
+  'double-auth-reinitialisee': 'Double authentification réinitialisée',
 };
 
 /** Échecs en série sur un compte de l'équipe : alerte quand le seuil est atteint dans la fenêtre. */

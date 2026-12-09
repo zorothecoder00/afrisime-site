@@ -3,10 +3,10 @@
 // et création des comptes de l'équipe (super administrateur).
 import { hashPassword } from 'better-auth/crypto';
 import { cardTint } from '../../lib/tints';
-import { and, count, desc, eq, ilike, ne, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, like, ne, or, type SQL } from 'drizzle-orm';
 import AdminLayout from '../../components/AdminLayout.astro';
 import Pagination from '../../components/admin/Pagination.astro';
-import { account, session, user as users } from '../../db/schema';
+import { account, session, twoFactor, user as users, verification } from '../../db/schema';
 import { str } from '../../lib/admin';
 import { audit } from '../../lib/audit';
 import { db } from '../../lib/db';
@@ -57,6 +57,23 @@ if (Astro.request.method === 'POST') {
       await db.update(users).set({ banned: action === 'ban', banReason: action === 'ban' ? str(form, 'reason', 200) || 'Bloqué par un administrateur' : null }).where(eq(users.id, target.id));
       if (action === 'ban') await db.delete(session).where(eq(session.userId, target.id));
       await audit({ actorId: me.id, action: action === 'ban' ? 'compte-bloque' : 'compte-debloque', target: target.id, ipAddress: Astro.clientAddress });
+    }
+  }
+
+  // Réinitialisation de la double authentification (application perdue avec ses codes de secours) :
+  // mêmes effets que « npm run admin:reset-2fa ». Un compte de l'équipe devra la réactiver
+  // (nouvelle clé) à sa prochaine connexion avant d'accéder au back-office.
+  if (action === 'reset-2fa' && target) {
+    if (!canManage) return new Response('Accès refusé.', { status: 403 });
+    if (target.id === me.id) errors.push('Pour votre propre compte, utilisez « Sécurité du compte ».');
+    else {
+      await db.transaction(async (tx) => {
+        await tx.delete(twoFactor).where(eq(twoFactor.userId, target.id));
+        await tx.delete(verification).where(and(eq(verification.value, target.id), like(verification.identifier, 'trust-device-%')));
+        await tx.delete(session).where(eq(session.userId, target.id));
+        await tx.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, target.id));
+      });
+      await audit({ actorId: me.id, action: 'double-auth-reinitialisee', target: target.id, details: { email: target.email, source: 'back-office' }, ipAddress: Astro.clientAddress });
     }
   }
 
@@ -170,6 +187,13 @@ const filters = [
                   {Object.keys(roles).map((r) => <option value={r} selected={r === u.role}>{ROLE_LABELS[r as RoleName]}</option>)}
                 </select>
                 <button class="btn btn-secondary btn-sm" data-confirm="Changer le rôle de ce compte ?">Changer le rôle</button>
+              </form>
+            )}
+            {canManage && u.id !== me.id && u.twoFactorEnabled && (
+              <form method="post">
+                <input type="hidden" name="action" value="reset-2fa" />
+                <input type="hidden" name="id" value={u.id} />
+                <button class="btn btn-ghost btn-sm" data-confirm={`Réinitialiser la double authentification de ${u.name} ? Ses sessions seront fermées${isStaff(u.role) ? ' et une nouvelle clé lui sera demandée à la prochaine connexion' : ''}.`}>Réinitialiser la 2FA</button>
               </form>
             )}
             {canBan && u.id !== me.id && (

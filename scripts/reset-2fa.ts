@@ -1,5 +1,6 @@
 // Désactive la double authentification d'un compte qui a perdu son application ET ses codes de
-// secours. Aucun écran du site ne le permet : il faut un accès à la base, comme pour admin:create.
+// secours. Un super administrateur peut aussi le faire depuis « Clients & équipe » ; ce script reste
+// le recours quand aucun super administrateur ne peut se connecter.
 //
 //   npm run admin:reset-2fa -- <email>
 //
