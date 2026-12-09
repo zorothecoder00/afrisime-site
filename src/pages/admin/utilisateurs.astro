@@ -23,6 +23,9 @@ if (!canPro && !can(me.role, { user: ['list'] })) return new Response('Accès re
 const PAGE_SIZE = 30;
 const errors: string[] = [];
 let tempPassword = '';
+/** Nom du compte dont le mot de passe vient d'être réinitialisé (sinon : compte d'équipe créé). */
+let resetFor = '';
+const newTempPassword = () => Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString('base64url');
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -77,6 +80,29 @@ if (Astro.request.method === 'POST') {
     }
   }
 
+  // Réinitialisation du mot de passe : mot de passe provisoire affiché une seule fois, sessions fermées.
+  if (action === 'reset-password' && target) {
+    if (!canManage) return new Response('Accès refusé.', { status: 403 });
+    if (target.id === me.id) errors.push('Pour votre propre compte, utilisez « Sécurité du compte ».');
+    else {
+      tempPassword = newTempPassword();
+      const hash = await hashPassword(tempPassword);
+      await db.transaction(async (tx) => {
+        const updated = await tx
+          .update(account)
+          .set({ password: hash, updatedAt: new Date() })
+          .where(and(eq(account.userId, target.id), eq(account.providerId, 'credential')))
+          .returning({ id: account.id });
+        if (!updated.length) {
+          await tx.insert(account).values({ id: crypto.randomUUID(), accountId: target.id, providerId: 'credential', userId: target.id, password: hash });
+        }
+        await tx.delete(session).where(eq(session.userId, target.id));
+      });
+      resetFor = target.name;
+      await audit({ actorId: me.id, action: 'mot-de-passe-reinitialise', target: target.id, details: { email: target.email }, ipAddress: Astro.clientAddress });
+    }
+  }
+
   if (action === 'create-staff') {
     if (!canManage) return new Response('Accès refusé.', { status: 403 });
     const email = str(form, 'email', 160).toLowerCase();
@@ -87,7 +113,7 @@ if (Astro.request.method === 'POST') {
       const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
       if (exists) errors.push('Un compte existe déjà avec cet e-mail : modifiez plutôt son rôle dans la liste.');
       else {
-        tempPassword = Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString('base64url');
+        tempPassword = newTempPassword();
         const newId = crypto.randomUUID();
         await db.transaction(async (tx) => {
           await tx.insert(users).values({ id: newId, name, email, emailVerified: true, role });
@@ -137,8 +163,12 @@ const filters = [
   {
     tempPassword && (
       <div class="alert alert-success mb-4" role="status">
-        Compte créé. Mot de passe provisoire (affiché une seule fois, à transmettre de vive voix) : <code class="text-base font-bold">{tempPassword}</code>
-        <br />À la première connexion, la personne active la double authentification, puis change son mot de passe dans « Sécurité du compte ».
+        {resetFor ? `Mot de passe de ${resetFor} réinitialisé, sessions fermées.` : 'Compte créé.'} Mot de passe provisoire (affiché une seule fois, à transmettre de vive voix) :{' '}
+        <code class="text-base font-bold">{tempPassword}</code>
+        <br />
+        {resetFor
+          ? 'La personne se connecte avec ce mot de passe, puis le change dans « Sécurité du compte ».'
+          : 'À la première connexion, la personne active la double authentification, puis change son mot de passe dans « Sécurité du compte ».'}
       </div>
     )
   }
@@ -187,6 +217,13 @@ const filters = [
                   {Object.keys(roles).map((r) => <option value={r} selected={r === u.role}>{ROLE_LABELS[r as RoleName]}</option>)}
                 </select>
                 <button class="btn btn-secondary btn-sm" data-confirm="Changer le rôle de ce compte ?">Changer le rôle</button>
+              </form>
+            )}
+            {canManage && u.id !== me.id && (
+              <form method="post">
+                <input type="hidden" name="action" value="reset-password" />
+                <input type="hidden" name="id" value={u.id} />
+                <button class="btn btn-ghost btn-sm" data-confirm={`Réinitialiser le mot de passe de ${u.name} ? Un mot de passe provisoire sera affiché et ses sessions seront fermées.`}>Réinitialiser le mot de passe</button>
               </form>
             )}
             {canManage && u.id !== me.id && u.twoFactorEnabled && (

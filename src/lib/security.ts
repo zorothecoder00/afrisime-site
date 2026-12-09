@@ -14,6 +14,7 @@ const IMMEDIATE_ALERTS: Record<string, string> = {
   'compte-equipe-cree': 'Nouveau compte de l’équipe',
   'compte-bloque': 'Compte bloqué',
   'double-auth-reinitialisee': 'Double authentification réinitialisée',
+  'mot-de-passe-reinitialise': 'Mot de passe réinitialisé par un administrateur',
 };
 
 /** Échecs en série sur un compte de l'équipe : alerte quand le seuil est atteint dans la fenêtre. */
