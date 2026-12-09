@@ -47,14 +47,14 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
     address: clean(body.customer?.address, 300),
   };
   const settings = await getSettings();
-  const q = await quote({ items: body.items, zoneId: body.deliveryZone, promoCode: body.promoCode, priceType: clean(body.priceType, 40), user: locals.user });
+  const q = await quote({ items: body.items, zoneId: body.deliveryZone, promoCode: body.promoCode, priceType: clean(body.priceType, 40), user: locals.user, country: locals.country });
   // Type de prix « à valider » (ex. crédit) : pas de paiement maintenant, l'équipe recontacte le client.
   const needsValidation = !!q.priceType?.validation;
-  const payment = needsValidation ? VALIDATION_PAYMENT : checkoutPaymentMethods(settings).find((p) => p.id === body.paymentMethod);
+  const payment = needsValidation ? VALIDATION_PAYMENT : checkoutPaymentMethods(settings, locals.country).find((p) => p.id === body.paymentMethod);
 
   const errors: Record<string, string> = {};
   if (customer.name.length < 2) errors.name = 'Indiquez votre nom complet.';
-  if (!isValidPhone(customer.phone)) errors.phone = 'Numéro de téléphone invalide.';
+  if (!isValidPhone(customer.phone, locals.country)) errors.phone = 'Numéro de téléphone invalide.';
   if (!isValidEmail(customer.email)) errors.email = 'Adresse e-mail invalide.';
   if (!q.zone) errors.deliveryZone = 'Choisissez un mode de livraison.';
   if (q.zone && q.zone.id !== 'retrait' && customer.address.length < 4) errors.address = 'Indiquez une adresse ou un point de repère.';
@@ -75,6 +75,8 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
     paymentMethod: payment!.id,
     priceType: q.priceType ? { id: q.priceType.id, label: q.priceType.label } : null,
     totals: q.totals,
+    country: q.country,
+    currency: q.currency,
     createdAt: new Date().toISOString(),
   };
 

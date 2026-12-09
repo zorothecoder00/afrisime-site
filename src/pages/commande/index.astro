@@ -6,13 +6,22 @@
 import Layout from '../../layouts/Layout.astro';
 import Field from '../../components/ui/Field.astro';
 import Icon, { type IconName } from '../../components/ui/Icon.astro';
-import { formatPrice } from '../../lib/format';
+import { formatPrice as formatAmount } from '../../lib/format';
 import { activeZones, checkoutPaymentMethods, getSettings } from '../../lib/settings';
+import { currencyOf } from '../../lib/countries';
 
 const settings = await getSettings();
-const zones = activeZones(settings);
+const country = Astro.locals.country;
+const formatPrice = (n: number) => formatAmount(n, currencyOf(country));
+const zones = activeZones(settings, country);
+// Exemples propres au pays (téléphone, ville).
+const EXAMPLES = {
+  TG: { phone: '90 00 00 00', city: 'Lomé, Tokoin' },
+  BJ: { phone: '01 90 00 00 00', city: 'Cotonou, Akpakpa' },
+  GH: { phone: '024 000 0000', city: 'Accra, Osu' },
+}[country];
 // Sans prestataire de paiement configuré, Mobile Money et carte ne sont pas proposés.
-const methods = checkoutPaymentMethods(settings);
+const methods = checkoutPaymentMethods(settings, country);
 const methodIcon: Record<string, IconName> = { 'mobile-money': 'phone', carte: 'shield', livraison: 'truck' };
 const step = 'grid size-7 shrink-0 place-items-center rounded-full bg-brand-900 text-sm font-extrabold text-white';
 const block = 'rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6';
@@ -57,7 +66,7 @@ const block = 'rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6';
           </p>
           <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <Field name="name" label="Nom complet" required autocomplete="name" class="sm:col-span-2" />
-            <Field name="phone" label="Téléphone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="90 00 00 00" hint="Nous vous appelons pour confirmer la livraison." />
+            <Field name="phone" label="Téléphone" type="tel" required autocomplete="tel" inputmode="tel" placeholder={EXAMPLES.phone} hint="Nous vous appelons pour confirmer la livraison." />
             <Field name="email" label="E-mail" type="email" required autocomplete="email" placeholder="vous@exemple.com" hint="Pour recevoir votre confirmation." />
           </div>
         </section>
@@ -89,7 +98,7 @@ const block = 'rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6';
               <select id="adresse-enregistree" class="input"><option value="">Saisir une nouvelle adresse</option></select>
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
-              <Field name="city" label="Ville / quartier" autocomplete="address-level2" placeholder="Lomé, Tokoin" />
+              <Field name="city" label="Ville / quartier" autocomplete="address-level2" placeholder={EXAMPLES.city} />
               <Field name="address" label="Adresse ou point de repère" required autocomplete="street-address" placeholder="Rue, maison, repère…" />
             </div>
           </div>
@@ -200,8 +209,11 @@ const block = 'rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6';
 <script>
   import { cart, type CartItem } from '../../scripts/cart';
   import { fetchQuote, getPromo, setPromo, type QuoteResponse } from '../../scripts/quote';
-  import { formatPrice } from '../../lib/format';
+  import { formatPrice as formatAmount } from '../../lib/format';
   import { isValidEmail, isValidPhone } from '../../lib/validation';
+  import { currentCountry, currentCurrency } from '../../scripts/country';
+  import { COUNTRIES } from '../../lib/countries';
+  const formatPrice = (n: number) => formatAmount(n, currentCurrency());
   import { track } from '../../scripts/analytics';
 
   const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
@@ -302,7 +314,10 @@ const block = 'rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6';
   function validate() {
     const e: Record<string, string> = {};
     if (value('name').length < 2) e.name = 'Indiquez votre nom complet.';
-    if (!isValidPhone(value('phone'))) e.phone = 'Numéro invalide. Exemple : 90 00 00 00 ou +228 90 00 00 00.';
+    if (!isValidPhone(value('phone'), currentCountry())) {
+      const input = form.querySelector<HTMLInputElement>('[name="phone"]');
+      e.phone = `Numéro invalide. Exemple : ${input?.placeholder ?? ''} ou +${COUNTRIES[currentCountry()].dialCode} ${input?.placeholder ?? ''}.`;
+    }
     if (!isValidEmail(value('email'))) e.email = 'Adresse e-mail invalide. Exemple : vous@exemple.com.';
     const zone = value('deliveryZone');
     if (!zone) e.deliveryZone = 'Choisissez une zone ou le retrait au dépôt.';

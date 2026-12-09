@@ -8,7 +8,8 @@ import Icon from './ui/Icon.astro';
 import ProductImage from './ui/ProductImage.astro';
 import { canBuyOnline, cartPayload, modeOffers, productUrl, type Brand, type Category, type Product } from '../lib/catalog';
 import { SALE_MODE_IN, SALE_MODES, type SaleMode } from '../lib/sale-modes';
-import { BADGE_LABELS, STATUS_LABELS, formatPrice } from '../lib/format';
+import { BADGE_LABELS, STATUS_LABELS, formatPrice, formatPriceRange } from '../lib/format';
+import { currencyOf } from '../lib/countries';
 
 interface Props {
   product: Product;
@@ -20,12 +21,9 @@ interface Props {
 const { product, category, brand, tint } = Astro.props;
 const p = product.data;
 const href = productUrl(product);
-const amount = (n: number) => formatPrice(n).replace(/\s*FCFA$/, '');
-const priceRange = (prices: number[]) => {
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  return min === max ? formatPrice(min) : `${amount(min)}-${amount(max)} FCFA`;
-};
+// Prix dans la monnaie du pays du visiteur (le produit arrive déjà avec les prix de ce pays).
+const currency = currencyOf(Astro.locals.country);
+const priceRange = (prices: number[]) => formatPriceRange(Math.min(...prices), Math.max(...prices), currency);
 // Par mode : fourchette de prix, formats proposés et quantité minimale. Jusqu'à 3 formats, tous sont
 // listés (séparés par « · ») ; au-delà, les 3 premiers suivis de « … » (liste complète au survol).
 const modes = SALE_MODES.map((mode) => {
@@ -108,7 +106,7 @@ const buyable = canBuyOnline(product);
         <p class="mt-0.5 flex items-center gap-1 text-[13px] text-danger">
           <Icon name="tag" size={13} />
           <span class="font-bold">−{promo.pct} %</span>
-          <s class="truncate text-muted">{formatPrice(promo.v.compareAtPrice!)}</s>
+          <s class="truncate text-muted">{formatPrice(promo.v.compareAtPrice!, currency)}</s>
         </p>
       )
     }

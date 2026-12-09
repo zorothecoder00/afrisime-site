@@ -164,6 +164,9 @@ export const orders = pgTable(
     discount: integer('discount').notNull(),
     delivery: integer('delivery').notNull(),
     total: integer('total').notNull(),
+    /** Pays de la commande (src/lib/countries.ts) et monnaie de ses montants (XOF ; GHS en pesewas). */
+    country: text('country').notNull().default('TG'),
+    currency: text('currency').notNull().default('XOF'),
     /** Jeton secret donnant accès à la page de confirmation et au paiement sans compte. */
     accessToken: text('access_token').notNull(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
@@ -282,7 +285,8 @@ export const leadEvents = pgTable(
   (t) => [index('lead_events_lead_idx').on(t.leadId)],
 );
 
-export type SavedCartItem = { productId: string; variantId: string; quantity: number };
+/** Article du panier sauvegardé ; `country` : pays de la boutique où il a été ajouté (Togo si absent). */
+export type SavedCartItem = { productId: string; variantId: string; quantity: number; country?: string };
 
 /** Panier d'un client connecté, retrouvé sur tous ses appareils. */
 export const carts = pgTable('carts', {
@@ -334,6 +338,12 @@ export type ProductVariant = {
   prices?: Record<string, number>;
   /** Vente au carton et en gros, quantités min/max par mode (voir src/lib/sale-modes.ts). */
   sale?: Partial<Record<'unite' | 'carton' | 'gros', { price?: number; units?: number; min?: number; max?: number }>>;
+  /**
+   * Prix dans les autres pays (les champs ci-dessus sont ceux du Togo). Bénin : facultatif, en FCFA
+   * (à défaut, prix du Togo). Ghana : obligatoire pour y vendre le format, en pesewas.
+   * Quantités min / max et articles par carton : ceux du Togo.
+   */
+  byCountry?: Partial<Record<'BJ' | 'GH', { price: number; compareAtPrice?: number; cartonPrice?: number; grosPrice?: number }>>;
   unit: string;
   weightKg: number;
 };
@@ -366,6 +376,8 @@ export const products = pgTable(
     popularity: integer('popularity').notNull().default(0),
     imageIds: jsonb('image_ids').$type<string[]>().notNull().default([]),
     related: jsonb('related').$type<string[]>().notNull().default([]),
+    /** Pays où le produit est vendu (src/lib/countries.ts). */
+    countries: text('countries').array().notNull().default(sql`ARRAY['TG']::text[]`),
     /** Délai indicatif affiché sur la fiche (sinon déduit du statut). */
     leadTime: text('lead_time'),
     published: boolean('published').notNull().default(true),

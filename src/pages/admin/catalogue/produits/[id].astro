@@ -11,6 +11,8 @@ import { keptImages, parseProductForm, PRODUCT_BADGES } from '../../../../lib/ca
 import { db } from '../../../../lib/db';
 import { BADGE_LABELS, STATUS_LABELS } from '../../../../lib/format';
 import { imageUrl, storeUpload, UploadError } from '../../../../lib/media';
+import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry } from '../../../../lib/countries';
+import { amountInput, CURRENCY_LABEL } from '../../../../lib/format';
 import { listPriceTypes } from '../../../../lib/price-types';
 import { addRedirect } from '../../../../lib/redirects';
 import { can } from '../../../../lib/roles';
@@ -92,6 +94,18 @@ const saleFields: { mode: 'unite' | 'carton' | 'gros'; key: 'price' | 'units' | 
   { mode: 'gros', key: 'min', name: 'gros_min', label: 'Gros : quantité min' },
   { mode: 'gros', key: 'max', name: 'gros_max', label: 'Gros : quantité max' },
 ];
+// Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis) dans des colonnes affichées si le pays est coché.
+const saleCountries = (draft.countries?.length ? draft.countries : ['TG']).filter(isCountry);
+const countryFields = (['BJ', 'GH'] as const).flatMap((country) =>
+  [
+    { key: 'price', name: 'price', label: 'Prix' },
+    { key: 'compareAtPrice', name: 'compare', label: 'Prix barré' },
+    { key: 'cartonPrice', name: 'carton', label: 'Prix carton' },
+    { key: 'grosPrice', name: 'gros', label: 'Prix de gros' },
+  ].map((f, i) => ({ ...f, country, first: i === 0, input: `${country.toLowerCase()}_${f.name}` })),
+);
+const countryValue = (v: (typeof variants)[number], country: 'BJ' | 'GH', key: string) =>
+  amountInput((v.byCountry?.[country] as Record<string, number> | undefined)?.[key], currencyOf(country));
 const variants = draft.variants?.length ? draft.variants : [{ id: '', label: '', price: 0, unit: 'unité', weightKg: 0 }];
 const features = [...(draft.features ?? []), { label: '', value: '' }];
 const ok = Astro.url.searchParams.has('ok');
@@ -157,9 +171,12 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                   <th colspan="2" class="border-l border-line p-1 text-brand-700">Unité</th>
                   <th colspan="4" class="border-l border-line p-1 text-brand-700">Carton</th>
                   <th colspan="3" class="border-l border-line p-1 text-brand-700">Gros</th>
+                  {(['BJ', 'GH'] as const).map((c) => (
+                    <th colspan="4" class="border-l border-line p-1 text-brand-700" data-country-col={c}>{COUNTRIES[c].name} ({CURRENCY_LABEL[currencyOf(c)]})</th>
+                  ))}
                   <th colspan="3" class="border-l border-line"></th>
                 </tr>
-                <tr><th class="p-1">Libellé</th><th class="p-1">Identifiant</th><th class="p-1">Prix</th><th class="p-1">Prix barré</th><th class="p-1">Prix pro</th>{priceTypes.map((t) => <th class="p-1">{t.label}{!t.active && <span class="font-normal"> (désactivé)</span>}</th>)}<th class="border-l border-line p-1">Qté min</th><th class="p-1">Qté max</th><th class="border-l border-line p-1">Prix carton</th><th class="p-1">Articles / carton</th><th class="p-1">Min</th><th class="p-1">Max</th><th class="border-l border-line p-1">Prix / article</th><th class="p-1">Qté min</th><th class="p-1">Qté max</th><th class="border-l border-line p-1">Unité</th><th class="p-1">Poids (kg)</th><th></th></tr>
+                <tr><th class="p-1">Libellé</th><th class="p-1">Identifiant</th><th class="p-1">Prix</th><th class="p-1">Prix barré</th><th class="p-1">Prix pro</th>{priceTypes.map((t) => <th class="p-1">{t.label}{!t.active && <span class="font-normal"> (désactivé)</span>}</th>)}<th class="border-l border-line p-1">Qté min</th><th class="p-1">Qté max</th><th class="border-l border-line p-1">Prix carton</th><th class="p-1">Articles / carton</th><th class="p-1">Min</th><th class="p-1">Max</th><th class="border-l border-line p-1">Prix / article</th><th class="p-1">Qté min</th><th class="p-1">Qté max</th>{countryFields.map((f) => <th class:list={['p-1', f.first && 'border-l border-line']} data-country-col={f.country}>{f.label}</th>)}<th class="border-l border-line p-1">Unité</th><th class="p-1">Poids (kg)</th><th></th></tr>
               </thead>
               <tbody data-rows="variants">
                 {variants.map((v, i) => (
@@ -175,6 +192,11 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                     {saleFields.map((f) => (
                       <td class:list={['p-1', f.first && 'border-l border-line']}>
                         <input name={`variants[${i}][${f.name}]`} value={v.sale?.[f.mode]?.[f.key] ?? ''} inputmode="numeric" class="input !py-2" aria-label={`${f.label} — ${v.label || 'nouveau format'}`} />
+                      </td>
+                    ))}
+                    {countryFields.map((f) => (
+                      <td class:list={['p-1', f.first && 'border-l border-line']} data-country-col={f.country}>
+                        <input name={`variants[${i}][${f.input}]`} value={countryValue(v, f.country, f.key)} inputmode="decimal" class="input !py-2" aria-label={`${COUNTRIES[f.country].name} : ${f.label} — ${v.label || 'nouveau format'}`} />
                       </td>
                     ))}
                     <td class="border-l border-line p-1"><input name={`variants[${i}][unit]`} value={v.unit} class="input !py-2" placeholder="sac" /></td>
@@ -238,6 +260,17 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
         <section class:list={['card space-y-4 p-5', cardTint(6)]}>
           <h2 class="text-lg">Publication</h2>
           <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" checked={draft.published} class="size-4 accent-brand-700" />Visible sur le site</label>
+          <fieldset>
+            <legend class="label">Pays de vente</legend>
+            <input type="hidden" name="countries-sent" value="1" />
+            <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {COUNTRY_CODES.map((c) => (
+                <label class="flex items-center gap-2"><input type="checkbox" name="countries" value={c} checked={saleCountries.includes(c)} class="size-4 accent-brand-700" data-country-toggle />{COUNTRIES[c].name}</label>
+              ))}
+            </div>
+            <span class="hint block">Prix du Bénin et du Ghana : colonnes du tableau des formats (Bénin facultatif, prix du Togo à défaut ; Ghana en cedis, obligatoire).</span>
+            {errors.countries && <p class="field-error">{errors.countries}</p>}
+          </fieldset>
           <label class="block">
             <span class="label">Statut</span>
             <select name="status" class="input">
@@ -281,4 +314,17 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
 <script>
   import { initAdminForms } from '../../../../scripts/admin';
   initAdminForms();
+
+  // Colonnes de prix du Bénin et du Ghana : affichées seulement si le pays est coché.
+  const toggles = [...document.querySelectorAll<HTMLInputElement>('[data-country-toggle]')];
+  function showCountryColumns() {
+    for (const country of ['BJ', 'GH']) {
+      const on = toggles.some((t) => t.value === country && t.checked);
+      document.querySelectorAll<HTMLElement>(`[data-country-col="${country}"]`).forEach((el) => (el.hidden = !on));
+    }
+  }
+  toggles.forEach((t) => t.addEventListener('change', showCountryColumns));
+  // Une ligne de format ajoutée reprend l'état des colonnes.
+  document.querySelector('[data-add-row="variants"]')?.addEventListener('click', () => setTimeout(showCountryColumns));
+  showCountryColumns();
 </script>

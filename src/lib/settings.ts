@@ -4,6 +4,7 @@
 import { settings } from '../db/schema';
 import { DELIVERY_ZONES, FREE_DELIVERY_THRESHOLD, NAV, PAYMENT_METHODS, SITE, type DeliveryZone, type NavItem, type PaymentMethod } from '../data/site';
 import { cached, invalidate } from './cache';
+import { currencyOf, DEFAULT_COUNTRY, type CountryCode } from './countries';
 import { db } from './db';
 import { getPaymentProvider } from './payments/providers';
 
@@ -27,8 +28,11 @@ export type Settings = {
   };
   social: { label: string; href: string }[];
   navigation: NavItem[];
+  /** Livraison et paiement du Togo (pays d'origine). Autres pays : `countries`. */
   delivery: { zones: DeliveryZone[]; freeThreshold: number };
   payments: { methods: PaymentMethod[] };
+  /** Livraison et paiement des autres pays (frais et seuil dans la monnaie du pays ; cedis en pesewas). */
+  countries: Record<Exclude<CountryCode, 'TG'>, CountryCommerce>;
   /** Mot de bienvenue du dirigeant (page Qui sommes-nous › Notre histoire). */
   welcome: {
     enabled: boolean;
@@ -54,7 +58,11 @@ export type Settings = {
   };
 };
 
+export type CountryCommerce = { delivery: Settings['delivery']; payments: Settings['payments'] };
+
 export type SettingsKey = keyof Settings;
+
+const PICKUP: DeliveryZone = { id: 'retrait', label: 'Retrait au dépôt AfriSime (gratuit)', fee: 0, delay: 'Dès 2 h après confirmation', freeAbove: false, active: true };
 
 export const DEFAULT_SETTINGS: Settings = {
   identity: { name: SITE.name, tagline: SITE.tagline, description: SITE.description, topBar: SITE.topBar },
@@ -63,6 +71,29 @@ export const DEFAULT_SETTINGS: Settings = {
   navigation: NAV,
   delivery: { zones: DELIVERY_ZONES, freeThreshold: FREE_DELIVERY_THRESHOLD },
   payments: { methods: PAYMENT_METHODS },
+  // Bénin et Ghana : retrait au dépôt au départ, zones à compléter dans Paramètres › Livraison et paiement.
+  countries: {
+    BJ: {
+      delivery: { zones: [PICKUP], freeThreshold: FREE_DELIVERY_THRESHOLD },
+      payments: {
+        methods: [
+          { id: 'mobile-money', label: 'Mobile Money (MTN, Moov)', description: 'Paiement sécurisé via notre prestataire.', enabled: true },
+          { id: 'carte', label: 'Carte bancaire', description: 'Visa, Mastercard.', enabled: true },
+          { id: 'livraison', label: 'Paiement à la livraison', description: 'En espèces ou Mobile Money à la réception.', enabled: true },
+        ],
+      },
+    },
+    GH: {
+      delivery: { zones: [PICKUP], freeThreshold: 0 },
+      payments: {
+        methods: [
+          { id: 'mobile-money', label: 'Mobile Money (MTN, Telecel, AirtelTigo)', description: 'Bientôt disponible.', enabled: false },
+          { id: 'carte', label: 'Carte bancaire', description: 'Visa, Mastercard.', enabled: false },
+          { id: 'livraison', label: 'Paiement à la livraison', description: 'En espèces ou Mobile Money à la réception.', enabled: true },
+        ],
+      },
+    },
+  },
   seo: { gtmId: '', googleVerification: '' },
   showcase: { enabled: true, videos: [] },
   welcome: {
@@ -110,16 +141,26 @@ export function contactLinks(contact: Settings['contact']) {
   };
 }
 
-export function activeZones(s: Settings) {
-  return s.delivery.zones.filter((z) => z.active);
+/** Livraison et paiement d'un pays. */
+export function commerceOf(s: Settings, country: CountryCode = DEFAULT_COUNTRY): CountryCommerce {
+  if (country === DEFAULT_COUNTRY) return { delivery: s.delivery, payments: s.payments };
+  const other = country as Exclude<CountryCode, 'TG'>;
+  return s.countries?.[other] ?? DEFAULT_SETTINGS.countries[other];
 }
 
-export function enabledPaymentMethods(s: Settings) {
-  return s.payments.methods.filter((m) => m.enabled);
+export function activeZones(s: Settings, country: CountryCode = DEFAULT_COUNTRY) {
+  return commerceOf(s, country).delivery.zones.filter((z) => z.active);
 }
 
-/** Moyens proposés à la commande : Mobile Money et carte seulement si un prestataire de paiement est configuré. */
-export function checkoutPaymentMethods(s: Settings) {
-  const online = !!getPaymentProvider();
-  return enabledPaymentMethods(s).filter((m) => online || !ONLINE_METHODS.includes(m.id));
+export function enabledPaymentMethods(s: Settings, country: CountryCode = DEFAULT_COUNTRY) {
+  return commerceOf(s, country).payments.methods.filter((m) => m.enabled);
+}
+
+/**
+ * Moyens proposés à la commande : Mobile Money et carte seulement si un prestataire de paiement est
+ * configuré, et dans un pays en FCFA (FedaPay ne traite pas les cedis).
+ */
+export function checkoutPaymentMethods(s: Settings, country: CountryCode = DEFAULT_COUNTRY) {
+  const online = !!getPaymentProvider() && currencyOf(country) === 'XOF';
+  return enabledPaymentMethods(s, country).filter((m) => online || !ONLINE_METHODS.includes(m.id));
 }

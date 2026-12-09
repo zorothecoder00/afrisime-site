@@ -27,7 +27,7 @@ const [orderStats, leadStats, userStats, recentOrders, recentLeads] = await Prom
     ? db
         .select({
           today: sql<number>`count(*) filter (where ${today})`.mapWith(Number),
-          revenueToday: sql<number>`coalesce(sum(${orders.total}) filter (where ${today} and ${orders.status} <> 'annulee'), 0)`.mapWith(Number),
+          revenueToday: sql<number>`coalesce(sum(${orders.total}) filter (where ${today} and ${orders.status} <> 'annulee' and ${orders.currency} = 'XOF'), 0)`.mapWith(Number),
           notSynced: sql<number>`count(*) filter (where ${orders.erpSyncedAt} is null and ${orders.status} not in ('en-attente-paiement', 'a-valider', 'annulee'))`.mapWith(Number),
           toValidate: sql<number>`count(*) filter (where ${orders.status} = 'a-valider')`.mapWith(Number),
         })

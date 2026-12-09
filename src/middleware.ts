@@ -6,6 +6,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { addCacheTag } from '@vercel/functions';
 import { auth } from './lib/auth';
 import { PUBLIC_PAGES_TAG } from './lib/cache';
+import { COUNTRY_COOKIE, DEFAULT_COUNTRY, isCountry } from './lib/countries';
 import { isStaff } from './lib/roles';
 
 // Pages du compte accessibles sans être connecté.
@@ -18,6 +19,10 @@ const PUBLIC_ACCOUNT_PAGES = [
 ];
 
 const SESSION_PREFIXES = ['/compte', '/admin', '/api'];
+// Pages dont le contenu dépend du pays du visiteur (produits, prix) : jamais en cache partagé.
+const COUNTRY_PAGES = ['/boutique'];
+const COUNTRY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
 // Pages propres à un visiteur ou à une commande : jamais en cache partagé.
 const UNCACHED_PREFIXES = [...SESSION_PREFIXES, '/panier', '/commande', '/suivi', '/img'];
 
@@ -28,9 +33,30 @@ const startsWithAny = (path: string, prefixes: string[]) => prefixes.some((p) =>
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = null;
   context.locals.session = null;
+  context.locals.country = DEFAULT_COUNTRY;
   if (context.isPrerendered) return next();
 
   const path = context.url.pathname.replace(/\/$/, '') || '/';
+
+  // Pays de la boutique : choisi dans l'en-tête (?pays=GH, mémorisé), sinon deviné d'après la
+  // connexion (Vercel), sinon le Togo.
+  const wanted = path.startsWith('/admin') ? undefined : context.url.searchParams.get('pays')?.toUpperCase();
+  if (isCountry(wanted)) {
+    context.cookies.set(COUNTRY_COOKIE, wanted, { path: '/', maxAge: COUNTRY_COOKIE_MAX_AGE, sameSite: 'lax' });
+    const clean = new URL(context.url);
+    clean.searchParams.delete('pays');
+    return context.redirect(clean.pathname + clean.search, 302);
+  }
+  const saved = context.cookies.get(COUNTRY_COOKIE)?.value;
+  if (isCountry(saved)) context.locals.country = saved;
+  else {
+    const geo = context.request.headers.get('x-vercel-ip-country')?.toUpperCase();
+    context.locals.country = isCountry(geo) ? geo : DEFAULT_COUNTRY;
+    // Mémorisé seulement là où le pays sert : un cookie posé empêcherait la mise en cache des autres pages.
+    if (path === '/' || startsWithAny(path, [...COUNTRY_PAGES, '/api', '/panier', '/commande', '/compte'])) {
+      context.cookies.set(COUNTRY_COOKIE, context.locals.country, { path: '/', maxAge: COUNTRY_COOKIE_MAX_AGE, sameSite: 'lax' });
+    }
+  }
 
   if (startsWithAny(path, SESSION_PREFIXES)) {
     const result = await auth.api.getSession({ headers: context.request.headers });
@@ -55,6 +81,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   if (path.startsWith('/compte') || path.startsWith('/admin')) {
     response.headers.set('Cache-Control', 'no-store');
+  } else if (path === '/' || startsWithAny(path, COUNTRY_PAGES)) {
+    // Accueil et boutique : produits et prix du pays du visiteur.
+    if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'private, no-cache');
   } else if (
     context.request.method === 'GET' &&
     response.status === 200 &&

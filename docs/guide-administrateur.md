@@ -60,7 +60,7 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
    Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites. Pour l'ERP, le SKU d'une ligne carton ou gros se termine par « -CARTON » ou « -GROS ».
    Côté client : en mode Carton ou Gros, la fiche produit affiche « le carton de 12 » ou « prix de gros, par article » ; les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un produit sans prix dans le mode choisi affiche « Pas de vente au carton » (ou « en gros »).
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
-4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges.
+4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (Togo, Bénin, Ghana : au moins un).
 5. **SEO** : titre et description pour Google (facultatif).
 
 **En boutique**, chaque carte liste jusqu'à 3 formats séparés par « · » (au-delà : « … »). Une **bande du panier** reste fixée en bas de l'écran (boutique et fiches produit) : nombre d'articles, total, « Voir le panier » et « Commander ».
@@ -79,6 +79,19 @@ Les modifications sont visibles sur le site **en moins d'une minute** (photos co
 Les montants se saisissent ensuite dans chaque produit (colonne du type dans *Formats et prix*). Sur la fiche produit, le client voit les prix des types qui lui sont ouverts. À la commande, il choisit le type de prix si **tous** les articles de son panier ont ce prix ; le total est recalculé par le serveur. Le type choisi figure sur la commande, dans les e-mails et dans l'export CSV. Supprimer un type retire ses prix du site (les commandes passées gardent son nom).
 
 Si l'ERP est branché, il met à jour prix, statuts et stocks tout seul (webhook catalogue).
+
+### Pays : Togo, Bénin, Ghana
+
+La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Togo par défaut) et peut en changer avec le sélecteur de l'en-tête (pastille **TG / BJ / GH**, à côté du compte) ; son choix est mémorisé. Il ne voit que les produits vendus dans ce pays, à leurs prix et dans leur monnaie, et commande avec la livraison et les moyens de paiement du pays. Un produit non vendu dans son pays le renvoie à la boutique avec la liste des pays où il est disponible. Chaque pays a son propre panier.
+
+- **Pays de vente** (carte Publication de la fiche produit) : cochez les pays. Les produits existants sont vendus au Togo uniquement tant que rien d'autre n'est coché.
+- **Prix** : les colonnes du tableau des formats sont les prix du **Togo**. Cocher Bénin ou Ghana fait apparaître leurs colonnes : prix, prix barré, prix carton, prix de gros.
+  - *Bénin* (FCFA) : facultatif ; sans prix saisi, ce sont ceux du Togo.
+  - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
+  - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
+- **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵), transmis à l'ERP.
+- **Codes promo** : réservés aux pays en FCFA (Togo, Bénin) pour l'instant.
+- **Tableau de bord et Rapports** : les montants ne comptent que les commandes en FCFA (les cedis ne s'additionnent pas aux FCFA). Rapports séparés par pays et équipe rattachée à ses pays : prochaine étape.
 
 ## 6. Promotions
 
@@ -120,8 +133,8 @@ Dans la zone, la mise en forme apparaît sous forme de petits repères (`**gras*
 ## 9. Paramètres
 
 - **Identité et coordonnées** (super administrateur) : téléphone, WhatsApp, e-mail, adresse, horaires, réseaux sociaux, message du bandeau.
-- **Livraison** : zones, frais, délais, seuil de livraison offerte.
-- **Moyens de paiement** : activer ou désactiver le paiement à la livraison, Mobile Money, carte. Tant que la clé FedaPay n'est pas configurée, Mobile Money et carte sont masqués à la commande même s'ils sont actifs : seul le paiement à la livraison est proposé.
+- **Livraison et paiement**, un onglet par pays (Togo, Bénin, Ghana) : zones, frais, délais, seuil de livraison offerte (dans la monnaie du pays ; 0 = jamais), moyens de paiement. Le Bénin et le Ghana démarrent avec le seul retrait au dépôt : ajoutez leurs zones avant d'y vendre.
+- **Moyens de paiement** : activer ou désactiver le paiement à la livraison, Mobile Money, carte. Au **Ghana**, seul le paiement à la livraison est proposé (FedaPay ne traite que le FCFA). Tant que la clé FedaPay n'est pas configurée, Mobile Money et carte sont masqués à la commande même s'ils sont actifs : seul le paiement à la livraison est proposé.
 - **Intégrations** : état des branchements (paiement, e-mails, SMS, ERP, CRM). Ils se règlent sur l'hébergeur par l'équipe technique (docs/deploiement.md).
 
 ## 10. Rapports

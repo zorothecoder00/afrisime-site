@@ -18,6 +18,7 @@ import { createHmac } from 'node:crypto';
 import { notifications } from '../db/schema';
 import { db } from './db';
 import { formatPrice, ORDER_STATUS_LABELS } from './format';
+import type { Currency } from './countries';
 import type { Lead, Order } from './integrations';
 
 type Channel = 'email' | 'sms' | 'whatsapp';
@@ -127,12 +128,12 @@ function button(href: string, label: string) {
 
 function orderLinesHtml(order: Order) {
   const rows = order.lines
-    .map((l) => `<tr><td style="padding:6px 0">${l.quantity} × ${escape(l.name)}</td><td align="right">${formatPrice(l.unitPrice * l.quantity)}</td></tr>`)
+    .map((l) => `<tr><td style="padding:6px 0">${l.quantity} × ${escape(l.name)}</td><td align="right">${formatPrice(l.unitPrice * l.quantity, (order.currency ?? 'XOF') as Currency)}</td></tr>`)
     .join('');
   return `<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse">${rows}
-<tr><td style="padding-top:10px;border-top:1px solid #dbe4df">Livraison</td><td align="right" style="padding-top:10px;border-top:1px solid #dbe4df">${order.totals.delivery ? formatPrice(order.totals.delivery) : 'Gratuite'}</td></tr>
-${order.totals.discount ? `<tr><td>Remise</td><td align="right">− ${formatPrice(order.totals.discount)}</td></tr>` : ''}
-<tr><td style="font-weight:bold;padding-top:6px">Total</td><td align="right" style="font-weight:bold;padding-top:6px">${formatPrice(order.totals.total)}</td></tr></table>`;
+<tr><td style="padding-top:10px;border-top:1px solid #dbe4df">Livraison</td><td align="right" style="padding-top:10px;border-top:1px solid #dbe4df">${order.totals.delivery ? formatPrice(order.totals.delivery, (order.currency ?? 'XOF') as Currency) : 'Gratuite'}</td></tr>
+${order.totals.discount ? `<tr><td>Remise</td><td align="right">− ${formatPrice(order.totals.discount, (order.currency ?? 'XOF') as Currency)}</td></tr>` : ''}
+<tr><td style="font-weight:bold;padding-top:6px">Total</td><td align="right" style="font-weight:bold;padding-top:6px">${formatPrice(order.totals.total, (order.currency ?? 'XOF') as Currency)}</td></tr></table>`;
 }
 
 export async function notifyOrderPlaced(order: Order, accessToken: string) {
@@ -152,23 +153,23 @@ ${order.priceType ? `<p>Type de prix : <strong>${escape(order.priceType.label)}<
 ${awaitingPayment ? '<p>Votre paiement n’est pas encore confirmé. Vous pouvez le finaliser depuis le lien ci-dessous.</p>' : awaitingValidation ? '<p>Votre commande doit être validée par notre équipe : un conseiller vous appelle pour convenir des conditions. Rien n’est à payer pour le moment.</p>' : '<p>Un conseiller vous appelle pour confirmer la livraison.</p>'}
 ${orderLinesHtml(order)}${button(link, awaitingPayment ? 'Finaliser le paiement' : 'Suivre ma commande')}`,
       ),
-      text: `Commande ${order.number} enregistrée. Total : ${formatPrice(order.totals.total)}. Suivi : ${link}`,
+      text: `Commande ${order.number} enregistrée. Total : ${formatPrice(order.totals.total, (order.currency ?? 'XOF') as Currency)}. Suivi : ${link}`,
     }),
     sendMessage({
       channel: 'sms',
       to: order.customer.phone,
       template: 'commande-enregistree',
       target: order.number,
-      text: `AfriSime : commande ${order.number} enregistrée (${formatPrice(order.totals.total)}). Suivi : ${siteUrl()}/suivi`,
+      text: `AfriSime : commande ${order.number} enregistrée (${formatPrice(order.totals.total, (order.currency ?? 'XOF') as Currency)}). Suivi : ${siteUrl()}/suivi`,
     }),
     STAFF_NOTIFY_EMAIL
       ? sendEmail({
           to: STAFF_NOTIFY_EMAIL,
           template: 'equipe-nouvelle-commande',
           target: order.number,
-          subject: `Nouvelle commande ${order.number} – ${formatPrice(order.totals.total)}`,
+          subject: `Nouvelle commande ${order.number} – ${formatPrice(order.totals.total, (order.currency ?? 'XOF') as Currency)}`,
           html: layout(`Nouvelle commande ${order.number}`, `<p>${escape(order.customer.name)} · ${escape(order.customer.phone)}</p>${order.priceType ? `<p><strong>${escape(order.priceType.label)}</strong>${awaitingValidation ? ' — à valider : contacter le client' : ''}</p>` : ''}${orderLinesHtml(order)}${button(`${siteUrl()}/admin/commandes/${order.number}`, 'Ouvrir dans le back-office')}`),
-          text: `Nouvelle commande ${order.number} de ${order.customer.name} (${order.customer.phone}) : ${formatPrice(order.totals.total)}.`,
+          text: `Nouvelle commande ${order.number} de ${order.customer.name} (${order.customer.phone}) : ${formatPrice(order.totals.total, (order.currency ?? 'XOF') as Currency)}.`,
         })
       : null,
   ]);

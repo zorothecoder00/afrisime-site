@@ -31,6 +31,7 @@ export async function startPayment(order: OrderRow) {
   if (order.status !== 'en-attente-paiement') throw new PaymentError('Cette commande n’attend pas de paiement.');
   const provider = getPaymentProvider();
   if (!provider) throw new PaymentError('Le paiement en ligne est momentanément indisponible. Un conseiller va vous contacter.');
+  if (order.currency !== 'XOF') throw new PaymentError('Le paiement en ligne n’est pas encore disponible dans ce pays. Payez à la livraison.');
 
   // Un paiement déjà en cours chez le prestataire est d'abord vérifié : s'il a abouti, pas de second paiement.
   const [pending] = await db
@@ -55,6 +56,7 @@ export async function startPayment(order: OrderRow) {
       method: order.paymentMethod,
       returnUrl: returnUrl(order, paymentId),
       customer: { name: order.customer.name, email: order.customer.email, phone: order.customer.phone },
+      country: order.country,
     });
     await db
       .update(payments)

@@ -7,7 +7,8 @@ import { canUsePriceType, listPriceTypes, typedPrice } from './price-types';
 import { computeTotals } from './pricing';
 import { checkPromo } from './promotions';
 import { clampQuantity, MAX_QTY, offerFor, parseCartVariantId } from './sale-modes';
-import { activeZones, getSettings } from './settings';
+import { activeZones, commerceOf, getSettings } from './settings';
+import { currencyOf, DEFAULT_COUNTRY, type CountryCode } from './countries';
 
 export const MAX_LINES = 100;
 export { MAX_QTY };
@@ -43,8 +44,13 @@ export async function quote(input: {
   /** Type de prix choisi à la commande (identifiant) ; vide : prix normal. */
   priceType?: unknown;
   user?: { accountType?: string | null; proStatus?: string | null } | null;
+  /** Pays de la boutique : produits, prix, monnaie, livraison (Togo par défaut). */
+  country?: CountryCode;
 }) {
-  const [{ products, categoryOf, brandOf }, settings, allPriceTypes] = await Promise.all([getCatalog(), getSettings(), listPriceTypes()]);
+  const country = input.country ?? DEFAULT_COUNTRY;
+  const currency = currencyOf(country);
+  const [{ products, categoryOf, brandOf }, settings, allPriceTypes] = await Promise.all([getCatalog({ country }), getSettings(), listPriceTypes()]);
+  const commerce = commerceOf(settings, country);
   const byId = new Map(products.map((p) => [p.id, p]));
   const pro = isValidatedPro(input.user);
   const lines: QuotedLine[] = [];
@@ -107,16 +113,22 @@ export async function quote(input: {
   if (priceType) lines.forEach((line, i) => (line.unitPrice = typedPrice(variants[i], priceType.id)!));
 
   const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
-  const promoCheck = await checkPromo(input.promoCode, subtotal);
-  const zones = activeZones(settings);
+  // Codes promo : montants et minimums en FCFA, donc réservés aux pays en FCFA pour l'instant.
+  const promoCheck =
+    currency === 'XOF' || !input.promoCode
+      ? await checkPromo(input.promoCode, subtotal)
+      : { ok: false as const, message: 'Les codes promo ne sont pas encore disponibles dans ce pays.' };
+  const zones = activeZones(settings, country);
   const zone = zones.find((z) => z.id === input.zoneId);
   const totals = computeTotals(lines, {
     zone,
-    freeThreshold: settings.delivery.freeThreshold,
+    freeThreshold: commerce.delivery.freeThreshold,
     promo: promoCheck?.ok ? promoCheck.rule : null,
   });
 
   return {
+    country,
+    currency,
     lines,
     problems,
     /** Au moins une ligne était inconnue ou mal formée (≠ simplement retirée de la vente). */
@@ -127,7 +139,7 @@ export async function quote(input: {
     priceTypeUnavailable,
     zone,
     totals,
-    freeThreshold: settings.delivery.freeThreshold,
+    freeThreshold: commerce.delivery.freeThreshold,
     promo: promoCheck
       ? promoCheck.ok
         ? { code: promoCheck.rule.code, applied: true, message: promoCheck.description || `Code ${promoCheck.rule.code} appliqué.` }

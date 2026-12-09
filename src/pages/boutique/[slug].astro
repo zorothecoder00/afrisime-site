@@ -10,24 +10,30 @@ import SaleModeSwitch from '../../components/SaleModeSwitch.astro';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
 import Icon from '../../components/ui/Icon.astro';
 import ProductImage from '../../components/ui/ProductImage.astro';
-import { canBuyOnline, cartPayload, getCatalog, lowestVariant, productUrl, type Product } from '../../lib/catalog';
-import { BADGE_LABELS, STATUS_LABELS, formatPrice } from '../../lib/format';
+import { canBuyOnline, cartPayload, getCatalog, lowestVariant, productForCountry, productUrl, type Product } from '../../lib/catalog';
+import { currencyOf } from '../../lib/countries';
+import { BADGE_LABELS, STATUS_LABELS, formatPrice as formatAmount, formatPriceRange } from '../../lib/format';
 import { imageUrl } from '../../lib/media';
 import { listPriceTypes, typedPrice } from '../../lib/price-types';
 import { offerFor, productModes, SALE_MODES } from '../../lib/sale-modes';
 import { findRedirect } from '../../lib/redirects';
-import { activeZones, contactLinks, getSettings } from '../../lib/settings';
-import { SITE } from '../../data/site';
+import { activeZones, commerceOf, contactLinks, getSettings } from '../../lib/settings';
 import { renderRichText } from '../../lib/markdown';
 
-const { products, categoryOf, brandOf } = await getCatalog();
-const product = products.find((x) => x.slug === Astro.params.slug);
-if (!product) {
+const country = Astro.locals.country;
+const currency = currencyOf(country);
+const formatPrice = (n: number) => formatAmount(n, currency);
+const found = (await getCatalog()).products.find((x) => x.slug === Astro.params.slug);
+if (!found) {
   // Adresse modifiée ou produit retiré : redirection si elle a été prévue, sinon page 404.
   const redirect = await findRedirect(Astro.url.pathname);
   if (redirect) return Astro.redirect(redirect.to, redirect.status as 301);
   return new Response(null, { status: 404, statusText: 'Not Found' });
 }
+// Produit non vendu dans le pays du visiteur : la boutique l'indique et propose de changer de pays.
+const product = productForCountry(found, country);
+if (!product) return Astro.redirect(`/boutique?indisponible=${encodeURIComponent(found.slug)}`, 302);
+const { products, categoryOf, brandOf } = await getCatalog({ country });
 
 const settings = await getSettings();
 const links = contactLinks(settings.contact);
@@ -48,13 +54,13 @@ const priceTypes = (await listPriceTypes()).filter((t) => t.active && p.variants
 const publicTypePrices = (v: (typeof p.variants)[number]) =>
   priceTypes.filter((t) => t.audience === 'tous').flatMap((t) => (typedPrice(v, t.id) ? [{ label: t.label, price: typedPrice(v, t.id)!, description: t.description }] : []));
 const hasRestrictedTypes = priceTypes.some((t) => t.audience !== 'tous');
-const zones = activeZones(settings);
+const zones = activeZones(settings, country);
+const freeThreshold = commerceOf(settings, country).delivery.freeThreshold;
 const cheapestDelivery = zones.filter((z) => z.fee > 0).sort((a, b) => a.fee - b.fee)[0];
 const pickup = zones.find((z) => z.id === 'retrait');
 
 const prices = p.variants.map((v) => v.price);
-const amount = (n: number) => formatPrice(n).replace(/\s*FCFA$/, '');
-const priceRange = Math.min(...prices) === Math.max(...prices) ? formatPrice(prices[0]) : `${amount(Math.min(...prices))}-${amount(Math.max(...prices))} FCFA`;
+const priceRange = formatPriceRange(Math.min(...prices), Math.max(...prices), currency);
 const discount = (v: (typeof p.variants)[number]) => (v.compareAtPrice && v.compareAtPrice > v.price ? Math.round((1 - v.price / v.compareAtPrice) * 100) : 0);
 const bestDiscount = Math.max(0, ...p.variants.map(discount));
 
@@ -86,7 +92,7 @@ const jsonLd = {
     sku: `${p.sku}-${v.id}`,
     name: v.label,
     price: v.price,
-    priceCurrency: SITE.currency,
+    priceCurrency: currency,
     availability,
     url,
   })),
@@ -348,7 +354,7 @@ for (const f of p.features) {
             <span>
               <strong>Livraison</strong>
               {cheapestDelivery && <> dès {formatPrice(cheapestDelivery.fee)}</>}
-              {settings.delivery.freeThreshold > 0 && <span class="text-muted"> · offerte à Lomé dès {formatPrice(settings.delivery.freeThreshold)}</span>}
+              {freeThreshold > 0 && <span class="text-muted"> · offerte dès {formatPrice(freeThreshold)}{country === 'TG' ? ' à Lomé' : ''}</span>}
               <span class="block text-muted">Délai indicatif : {leadTime} · Poids : <span data-weight-display>{defaultVariant.weightKg} kg</span></span>
             </span>
           </p>
@@ -492,7 +498,9 @@ for (const f of p.features) {
 </Layout>
 
 <script>
-  import { formatPrice } from '../../lib/format';
+  import { formatPrice as formatAmount } from '../../lib/format';
+  import { currentCurrency } from '../../scripts/country';
+  const formatPrice = (n: number) => formatAmount(n, currentCurrency());
   import { track } from '../../scripts/analytics';
   import { SYNC_STATE_KEY } from '../../scripts/cart';
   import { getSaleMode } from '../../scripts/sale-mode';

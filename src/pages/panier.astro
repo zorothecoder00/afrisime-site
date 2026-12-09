@@ -153,7 +153,9 @@ import { cardTint } from '../lib/tints';
 <script>
   import { cart, type CartItem } from '../scripts/cart';
   import { fetchQuote, getPromo, setPromo, type QuoteResponse } from '../scripts/quote';
-  import { formatPrice } from '../lib/format';
+  import { formatPrice as formatAmount } from '../lib/format';
+  import { currentCountry, currentCurrency } from '../scripts/country';
+  const formatPrice = (n: number) => formatAmount(n, currentCurrency());
   import { cardTint } from '../lib/tints';
   import { track } from '../scripts/analytics';
 
@@ -264,7 +266,9 @@ import { cardTint } from '../lib/tints';
     const missing = threshold - t.subtotal;
     $('[data-free-delivery]').hidden = threshold <= 0 || !q;
     $('[data-free-delivery-text]').textContent =
-      missing > 0 ? `Plus que ${formatPrice(missing)} pour la livraison offerte à Lomé.` : 'Livraison offerte à Lomé centre et périphérie.';
+      missing > 0
+        ? `Plus que ${formatPrice(missing)} pour la livraison offerte${currentCountry() === 'TG' ? ' à Lomé' : ''}.`
+        : currentCountry() === 'TG' ? 'Livraison offerte à Lomé centre et périphérie.' : 'Livraison offerte.';
     $('[data-free-delivery-bar]').style.width = `${threshold > 0 ? Math.min(100, Math.round((t.subtotal / threshold) * 100)) : 0}%`;
 
     if (q?.promo) {

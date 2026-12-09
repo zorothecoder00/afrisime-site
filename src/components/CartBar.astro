@@ -22,6 +22,7 @@ import Icon from './ui/Icon.astro';
 <script>
   import { formatPrice } from '../lib/format';
   import { cart } from '../scripts/cart';
+  import { currentCurrency } from '../scripts/country';
 
   const bar = document.querySelector<HTMLElement>('[data-cart-bar]')!;
   const consent = document.getElementById('consent-banner');
@@ -35,7 +36,7 @@ import Icon from './ui/Icon.astro';
       : 'Votre panier est vide';
     totalLine.hidden = count === 0;
     checkout.hidden = count === 0;
-    bar.querySelector('[data-cart-bar-total]')!.textContent = formatPrice(cart.subtotal());
+    bar.querySelector('[data-cart-bar-total]')!.textContent = formatPrice(cart.subtotal(), currentCurrency());
   }
 
   // Au-dessus du bandeau des cookies quand il est affiché ; place réservée en bas de page.

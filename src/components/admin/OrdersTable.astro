@@ -1,6 +1,7 @@
 ---
 import type { orders } from '../../db/schema';
 import { formatDate, formatPrice, ORDER_STATUS_LABELS } from '../../lib/format';
+import { COUNTRIES, type CountryCode, type Currency } from '../../lib/countries';
 
 interface Props {
   rows: (typeof orders.$inferSelect)[];
@@ -34,6 +35,7 @@ const { rows, empty = 'Aucune commande.', tint } = Astro.props;
                   {o.number}
                 </a>
                 {!o.erpSyncedAt && <span class="badge badge-sur-commande ml-2">ERP en attente</span>}
+                <span class="ml-2 text-xs font-bold text-muted" title={COUNTRIES[o.country as CountryCode]?.name}>{o.country}</span>
               </td>
               <td class="px-4 py-3">{formatDate(o.createdAt)}</td>
               <td class="px-4 py-3">
@@ -41,7 +43,7 @@ const { rows, empty = 'Aucune commande.', tint } = Astro.props;
                 <span class="block text-muted">{o.customer.phone}</span>
               </td>
               <td class="px-4 py-3">{ORDER_STATUS_LABELS[o.status]}</td>
-              <td class="px-4 py-3 text-right font-semibold">{formatPrice(o.total)}</td>
+              <td class="px-4 py-3 text-right font-semibold">{formatPrice(o.total, o.currency as Currency)}</td>
             </tr>
           ))}
         </tbody>

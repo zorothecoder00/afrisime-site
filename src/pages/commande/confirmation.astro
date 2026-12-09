@@ -7,12 +7,13 @@ import { cardTint } from '../../lib/tints';
 import OrderProgress from '../../components/OrderProgress.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { audit } from '../../lib/audit';
-import { formatDate, formatPrice, ORDER_STATUS_LABELS, PAYMENT_LABELS } from '../../lib/format';
+import { formatDate, formatPrice as formatAmount, ORDER_STATUS_LABELS, PAYMENT_LABELS } from '../../lib/format';
 import { afterStatusChange, CUSTOMER_CANCELLABLE, findOrderByToken, setOrderStatus } from '../../lib/orders';
 import { listPaymentsForOrder, ONLINE_METHODS, onlinePaymentAvailable } from '../../lib/payments/service';
 import { rateLimit } from '../../lib/server';
 import { activeZones, contactLinks, enabledPaymentMethods, getSettings } from '../../lib/settings';
 import { clean } from '../../lib/validation';
+import { isCountry, type CountryCode, type Currency } from '../../lib/countries';
 
 const number = Astro.url.searchParams.get('n') ?? '';
 const token = Astro.url.searchParams.get('t') ?? '';
@@ -46,8 +47,11 @@ const payments = row ? await listPaymentsForOrder(row.id) : [];
 const lastPayment = payments[0];
 const awaitingOnline = !!row && row.status === 'en-attente-paiement' && ONLINE_METHODS.includes(row.paymentMethod);
 const canPay = awaitingOnline && onlinePaymentAvailable();
-const zone = row && activeZones(settings).find((z) => z.id === row.deliveryZone);
-const method = row && enabledPaymentMethods(settings).find((m) => m.id === row.paymentMethod);
+// Pays et monnaie de la commande (pas ceux du visiteur).
+const orderCountry = (isCountry(row?.country) ? row!.country : 'TG') as CountryCode;
+const formatPrice = (n: number) => formatAmount(n, (row?.currency ?? 'XOF') as Currency);
+const zone = row && activeZones(settings, orderCountry).find((z) => z.id === row.deliveryZone);
+const method = row && enabledPaymentMethods(settings, orderCountry).find((m) => m.id === row.paymentMethod);
 const paymentResult = Astro.url.searchParams.get('paiement');
 const ok = Astro.url.searchParams.get('ok');
 Astro.response.headers.set('Cache-Control', 'no-store');

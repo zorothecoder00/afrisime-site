@@ -12,7 +12,7 @@ import { db } from '../../lib/db';
 const me = Astro.locals.user!;
 const rows = await db.select({ productId: favorites.productId }).from(favorites).where(eq(favorites.userId, me.id));
 const ids = new Set(rows.map((r) => r.productId));
-const { products, categoryOf, brandOf } = await getCatalog();
+const { products, categoryOf, brandOf } = await getCatalog({ country: Astro.locals.country });
 const list = products.filter((p) => ids.has(p.id));
 ---
 

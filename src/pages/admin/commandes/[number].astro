@@ -6,13 +6,14 @@ import { desc, eq } from 'drizzle-orm';
 import { notifications } from '../../../db/schema';
 import { audit } from '../../../lib/audit';
 import { db } from '../../../lib/db';
-import { formatDateTime, formatPrice, ORDER_STATUS_LABELS, PAYMENT_LABELS, PAYMENT_STATUS_LABELS } from '../../../lib/format';
+import { CURRENCY_LABEL, formatDateTime, formatPrice as formatAmount, ORDER_STATUS_LABELS, PAYMENT_LABELS, PAYMENT_STATUS_LABELS } from '../../../lib/format';
 import { erpConfigured } from '../../../lib/integrations';
 import { afterStatusChange, getOrderDetail, ORDER_TRANSITIONS, pushOrderToErp, setOrderStatus, type OrderStatus } from '../../../lib/orders';
 import { listPaymentsForOrder, refreshPayment } from '../../../lib/payments/service';
 import { can } from '../../../lib/roles';
-import { getSettings } from '../../../lib/settings';
+import { commerceOf, getSettings } from '../../../lib/settings';
 import { clean } from '../../../lib/validation';
+import { COUNTRIES, isCountry, type CountryCode, type Currency } from '../../../lib/countries';
 
 const me = Astro.locals.user!;
 if (!can(me.role, { order: ['read'] })) return new Response('Accès refusé.', { status: 403 });
@@ -61,8 +62,12 @@ if (Astro.request.method === 'POST') {
 const { row, lines, events } = detail;
 const nextStatuses = ORDER_TRANSITIONS[row.status];
 const settings = await getSettings();
-const zone = settings.delivery.zones.find((z) => z.id === row.deliveryZone);
-const payment = settings.payments.methods.find((p) => p.id === row.paymentMethod);
+// Pays et monnaie de la commande.
+const orderCountry = (isCountry(row.country) ? row.country : 'TG') as CountryCode;
+const formatPrice = (n: number) => formatAmount(n, row.currency as Currency);
+const orderCurrencyLabel = CURRENCY_LABEL[row.currency as Currency] ?? row.currency;
+const zone = commerceOf(settings, orderCountry).delivery.zones.find((z) => z.id === row.deliveryZone);
+const payment = commerceOf(settings, orderCountry).payments.methods.find((p) => p.id === row.paymentMethod);
 const [paymentRows, notificationRows] = await Promise.all([
   listPaymentsForOrder(row.id),
   db.select().from(notifications).where(eq(notifications.target, row.number)).orderBy(desc(notifications.createdAt)).limit(20),
@@ -73,6 +78,7 @@ const SOURCE_LABELS: Record<string, string> = { site: 'Site', 'back-office': 'Ba
 ---
 
 <AdminLayout title={`Commande ${row.number}`} back={{ label: 'Commandes', href: '/admin/commandes' }}>
+  <p class="mb-4 text-sm text-muted">Pays : <strong class="text-ink">{COUNTRIES[orderCountry].name}</strong> · montants en {orderCurrencyLabel}</p>
   {ok === 'statut' && <p class="alert alert-success mb-6">Statut mis à jour.</p>}
   {ok === 'erp' && <p class="alert alert-success mb-6">Commande transmise à l'ERP.</p>}
   {ok === 'paiement' && <p class="alert alert-success mb-6">Paiements vérifiés auprès du prestataire.</p>}

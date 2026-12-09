@@ -11,10 +11,17 @@ import { cardTint } from '../../lib/tints';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
 import Icon, { type IconName } from '../../components/ui/Icon.astro';
 import { categoryFamily, categoryTree, getCatalog, lowestVariant, modeOffers, topCategories } from '../../lib/catalog';
-import { STATUS_LABELS } from '../../lib/format';
+import { CURRENCY_LABEL, STATUS_LABELS } from '../../lib/format';
+import { COUNTRIES, currencyOf, MINOR_UNITS } from '../../lib/countries';
 
-const { products, categories, brands, categoryOf, brandOf } = await getCatalog();
+const { products, categories, brands, categoryOf, brandOf } = await getCatalog({ country: Astro.locals.country });
 const sorted = [...products].sort((a, b) => b.data.popularity - a.data.popularity);
+// Arrivée depuis la fiche d'un produit non vendu dans ce pays (/boutique?indisponible=slug).
+const unavailableSlug = Astro.url.searchParams.get('indisponible');
+const unavailable = unavailableSlug ? (await getCatalog()).products.find((x) => x.slug === unavailableSlug) : undefined;
+// Monnaie du pays : le filtre « Prix » se saisit en FCFA ou en cedis (montants enregistrés en pesewas).
+const currency = currencyOf(Astro.locals.country);
+const major = (n: number | undefined) => (n === undefined ? undefined : n / MINOR_UNITS[currency]);
 
 const packagings = [...new Set(products.flatMap((p) => p.data.variants.map((v) => v.unit)))].sort();
 const countBy = (fn: (p: (typeof products)[number]) => boolean) => products.filter(fn).length;
@@ -41,6 +48,27 @@ const legend = 'text-sm font-extrabold text-ink';
   title="Boutique"
   description="Catalogue AfriSime : riz, huiles, farines, boissons, produits locaux et entretien. Prix détail et gros, livraison à Lomé et au Togo."
 >
+  {
+    unavailable && (
+      <div class="container-page pt-5">
+        <p class="alert alert-info" role="status">
+          « {unavailable.data.name} » n'est pas vendu au {COUNTRIES[Astro.locals.country].name}.
+          {unavailable.data.countries.length > 0 && (
+            <>
+              {' '}Disponible :{' '}
+              {unavailable.data.countries.map((c, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={`/boutique/${unavailable.slug}?pays=${c}`} class="font-semibold underline">{COUNTRIES[c].name}</a>
+                </>
+              ))}
+              .
+            </>
+          )}
+        </p>
+      </div>
+    )
+  }
   <!-- Recherche et rayons -->
   <section class="border-b border-line bg-white">
     <div class="container-page py-5">
@@ -78,7 +106,7 @@ const legend = 'text-sm font-extrabold text-ink';
         <summary class="btn btn-secondary w-full list-none lg:hidden">
           <Icon name="filter" size={18} />Filtres <span class="badge badge-b2b" data-active-count hidden></span>
         </summary>
-        <form class="mt-3 space-y-6 rounded-2xl bg-white p-4 ring-1 ring-line lg:mt-0" data-filters>
+        <form class="mt-3 space-y-6 rounded-2xl bg-white p-4 ring-1 ring-line lg:mt-0" data-filters data-currency-label={CURRENCY_LABEL[currency]}>
           <fieldset>
             <legend class={legend}>Catégories</legend>
             <ul class="mt-3 space-y-2">
@@ -97,7 +125,7 @@ const legend = 'text-sm font-extrabold text-ink';
           </fieldset>
 
           <fieldset>
-            <legend class={legend}>Prix (FCFA)</legend>
+            <legend class={legend}>Prix ({CURRENCY_LABEL[currency]})</legend>
             <div class="mt-3 flex items-center gap-2">
               <label class="sr-only" for="prix-min">Prix minimum</label>
               <input id="prix-min" name="prixMin" type="number" min="0" step="100" inputmode="numeric" placeholder="Min" class="input !px-3 !py-2" />
@@ -231,9 +259,9 @@ const legend = 'text-sm font-extrabold text-ink';
                 data-name={p.data.name}
                 data-categorie={[cat.id, cat.data.parentId].filter(Boolean).join(' ')}
                 data-marque={brand.id}
-                data-price={lowestVariant(p).price}
-                data-price-carton={modeOffers(p, 'carton')[0]?.price}
-                data-price-gros={modeOffers(p, 'gros')[0]?.price}
+                data-price={major(lowestVariant(p).price)}
+                data-price-carton={major(modeOffers(p, 'carton')[0]?.price)}
+                data-price-gros={major(modeOffers(p, 'gros')[0]?.price)}
                 data-dispo={p.data.status}
                 data-badge={p.data.badges.join(' ')}
                 data-format={p.data.variants.map((v) => v.unit).join(' ')}
@@ -289,6 +317,7 @@ const legend = 'text-sm font-extrabold text-ink';
   const grid = document.querySelector<HTMLElement>('[data-grid]')!;
   const items = [...grid.querySelectorAll<HTMLElement>('[data-product]')];
   const filtersForm = document.querySelector<HTMLFormElement>('[data-filters]')!;
+  const priceLabel = filtersForm.dataset.currencyLabel ?? 'FCFA';
   const searchForm = document.querySelector<HTMLFormElement>('[data-search-form]')!;
   const searchInput = searchForm.querySelector<HTMLInputElement>('input[name="q"]')!;
   const sortGroup = document.querySelector<HTMLElement>('[data-sort]')!;
@@ -435,7 +464,7 @@ const legend = 'text-sm font-extrabold text-ink';
       }
     }
     if (state.prixMin || state.prixMax) {
-      pills.push(pill(`${state.prixMin || 0} – ${state.prixMax || '∞'} FCFA`, () => {
+      pills.push(pill(`${state.prixMin || 0} – ${state.prixMax || '∞'} ${priceLabel}`, () => {
         (filtersForm.elements.namedItem('prixMin') as HTMLInputElement).value = '';
         (filtersForm.elements.namedItem('prixMax') as HTMLInputElement).value = '';
         writeState();

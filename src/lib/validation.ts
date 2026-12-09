@@ -1,10 +1,20 @@
 // Règles de validation partagées entre les formulaires (retour immédiat)
 // et les endpoints API (contrôle de référence côté serveur).
 
-/** Numéro togolais (8 chiffres, avec ou sans +228) ou international au format E.164. */
-export function isValidPhone(value: string): boolean {
+/**
+ * Numéros locaux acceptés par pays (avec ou sans indicatif) :
+ * Togo 8 chiffres (90 00 00 00), Bénin 10 chiffres depuis 2024 (01 90 00 00 00) ou 8 chiffres (ancien
+ * format), Ghana 10 chiffres avec le 0 (024 000 0000) ou 9 sans. Tout numéro international E.164 est accepté.
+ */
+const LOCAL_PHONE: Record<string, RegExp> = {
+  TG: /^(\+228|00228)?[279]\d{7}$/,
+  BJ: /^(\+229|00229)?(01\d{8}|\d{8})$/,
+  GH: /^(\+233|00233)?0?[235]\d{8}$/,
+};
+
+export function isValidPhone(value: string, country = 'TG'): boolean {
   const digits = value.replace(/[\s.\-()]/g, '');
-  return /^(\+228|00228)?[279]\d{7}$/.test(digits) || /^\+[1-9]\d{7,14}$/.test(digits);
+  return (LOCAL_PHONE[country] ?? LOCAL_PHONE.TG).test(digits) || /^\+[1-9]\d{7,14}$/.test(digits);
 }
 
 export function isValidEmail(value: string): boolean {

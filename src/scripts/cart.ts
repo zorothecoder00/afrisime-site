@@ -2,7 +2,7 @@
 // sur son compte (/api/cart) et retrouvé sur ses autres appareils.
 import { cartVariantId, clampQuantity, isSaleMode, SALE_MODE_IN, type SaleMode } from '../lib/sale-modes';
 import { track } from './analytics';
-import { getSaleMode } from './sale-mode';
+import { currentCountry } from './country';
 
 export type CartItem = {
   productId: string;
@@ -25,12 +25,14 @@ export type CartItem = {
 
 const limits = (i: Pick<CartItem, 'min' | 'max'>) => ({ min: i.min ?? 1, max: i.max ?? 999 });
 
-const KEY = 'afs-cart-v1';
+// Un panier par pays : les produits et les prix (et la monnaie) changent d'un pays à l'autre.
+const BASE_KEY = 'afs-cart-v1';
+const storageKey = () => (currentCountry() === 'TG' ? BASE_KEY : `${BASE_KEY}-${currentCountry()}`);
 let memoryCart: CartItem[] = [];
 
 function read(): CartItem[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(storageKey());
     return raw ? (JSON.parse(raw) as CartItem[]) : memoryCart;
   } catch {
     return memoryCart;
@@ -40,7 +42,7 @@ function read(): CartItem[] {
 function write(items: CartItem[], sync = true) {
   memoryCart = items;
   try {
-    localStorage.setItem(KEY, JSON.stringify(items));
+    localStorage.setItem(storageKey(), JSON.stringify(items));
   } catch {
     /* navigation privée ou stockage bloqué : le panier reste en mémoire */
   }
@@ -240,6 +242,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('afs:cart', renderCount);
-window.addEventListener('storage', (e) => e.key === KEY && renderCount());
+window.addEventListener('storage', (e) => e.key?.startsWith(BASE_KEY) && renderCount());
+document.addEventListener('afs:country', renderCount);
 renderCount();
 pull();

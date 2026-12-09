@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant } from '../db/schema';
 import { cached, invalidate } from './cache';
 import { db } from './db';
+import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
 import { allOffers, offerFor, type Offer, type SaleMode } from './sale-modes';
 
 export type ImageRef = { id: string; alt: string; width: number | null; height: number | null };
@@ -52,6 +53,8 @@ export type Product = {
     published: boolean;
     seoTitle: string | null;
     seoDescription: string | null;
+    /** Pays où le produit est vendu. */
+    countries: CountryCode[];
   };
 };
 
@@ -131,15 +134,56 @@ async function loadCatalog(includeUnpublished: boolean) {
       published: p.published,
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
+      countries: (p.countries ?? [DEFAULT_COUNTRY]).filter(isCountry),
     },
   }));
   return { products: productList, categories: categoryList, brands: brandList };
 }
 
-/** Catalogue public (produits publiés). Avec `includeUnpublished`, pour le back-office. */
-export async function getCatalog(options: { includeUnpublished?: boolean } = {}) {
+/**
+ * Prix d'un format dans un pays : Togo = prix de base ; Bénin = prix du Bénin s'il est saisi, sinon
+ * ceux du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null).
+ * Carton et gros : prix du pays, quantités et articles par carton du Togo. Le prix pro et les types de
+ * prix (crédit…) restent propres au Togo et au Bénin sans prix spécifique.
+ */
+export function variantForCountry(v: ProductVariant, country: CountryCode): ProductVariant | null {
+  const { byCountry, ...base } = v;
+  if (country === DEFAULT_COUNTRY) return base;
+  const local = byCountry?.[country as Exclude<CountryCode, 'TG'>];
+  if (!local) return country === 'BJ' ? base : null;
+  const sale = (mode: 'carton' | 'gros', price: number | undefined) =>
+    price ? { ...(base.sale?.[mode] ?? {}), price } : country === 'BJ' ? base.sale?.[mode] : undefined;
+  const carton = sale('carton', local.cartonPrice);
+  const gros = sale('gros', local.grosPrice);
+  return {
+    ...base,
+    price: local.price,
+    compareAtPrice: local.compareAtPrice,
+    proPrice: undefined,
+    prices: undefined,
+    sale: { ...(base.sale?.unite ? { unite: base.sale.unite } : {}), ...(carton ? { carton } : {}), ...(gros ? { gros } : {}) },
+  };
+}
+
+/** Le produit tel qu'il est vendu dans un pays (formats et prix du pays) ; null s'il n'y est pas vendu. */
+export function productForCountry(p: Product, country: CountryCode): Product | null {
+  if (!p.data.countries.includes(country)) return null;
+  const variants = p.data.variants.map((v) => variantForCountry(v, country)).filter((v): v is ProductVariant => !!v);
+  return variants.length ? { ...p, data: { ...p.data, variants } } : null;
+}
+
+/**
+ * Catalogue public (produits publiés). Avec `country`, seulement les produits vendus dans ce pays,
+ * à ses prix. Avec `includeUnpublished`, pour le back-office (tous pays, prix de base).
+ */
+export async function getCatalog(options: { includeUnpublished?: boolean; country?: CountryCode } = {}) {
   const all = !!options.includeUnpublished;
-  const { products, categories, brands } = await cached(`catalog:${all}`, 30_000, () => loadCatalog(all));
+  const country = options.country;
+  const base = await cached(`catalog:${all}`, 30_000, () => loadCatalog(all));
+  const { categories, brands } = base;
+  const products = country
+    ? await cached(`catalog:${all}:${country}`, 30_000, async () => base.products.map((p) => productForCountry(p, country)).filter((p): p is Product => !!p))
+    : base.products;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const brandById = new Map(brands.map((b) => [b.id, b]));
   const fallbackCategory: Category = { id: '', data: { name: '—', description: '', icon: 'box', color: '#56665f', order: 0, image: null, parentId: null } };

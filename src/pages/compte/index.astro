@@ -4,10 +4,11 @@ import { cardTint } from '../../lib/tints';
 import AccountNav from '../../components/AccountNav.astro';
 import PageHero from '../../components/PageHero.astro';
 import Icon from '../../components/ui/Icon.astro';
-import { formatDate, formatPrice, ORDER_STATUS_LABELS, PRO_STATUS_LABELS } from '../../lib/format';
+import { formatDate, formatPrice as formatAmount, ORDER_STATUS_LABELS, PRO_STATUS_LABELS } from '../../lib/format';
 import { listOrdersForUser } from '../../lib/orders';
 import { isStaff, ROLE_LABELS, type RoleName } from '../../lib/roles';
 import { contactLinks, getSettings } from '../../lib/settings';
+import type { Currency } from '../../lib/countries';
 
 const user = Astro.locals.user!;
 const staff = isStaff(user.role);
@@ -65,7 +66,7 @@ const orderUrl = (o: (typeof orders)[number]) => `/commande/confirmation?n=${enc
                     </span>
                     <span class="flex items-center gap-3">
                       <span class:list={['badge', STATUS_TONE[order.status]]}>{ORDER_STATUS_LABELS[order.status]}</span>
-                      <strong>{formatPrice(order.totals.total)}</strong>
+                      <strong>{formatAmount(order.totals.total, (order.currency ?? 'XOF') as Currency)}</strong>
                     </span>
                   </summary>
                   <ul class="mt-4 divide-y divide-line border-t border-line text-sm">
@@ -74,7 +75,7 @@ const orderUrl = (o: (typeof orders)[number]) => `/commande/confirmation?n=${enc
                         <span>
                           {line.quantity} × {line.name}
                         </span>
-                        <span class="shrink-0">{formatPrice(line.unitPrice * line.quantity)}</span>
+                        <span class="shrink-0">{formatAmount(line.unitPrice * line.quantity, (order.currency ?? 'XOF') as Currency)}</span>
                       </li>
                     ))}
                   </ul>

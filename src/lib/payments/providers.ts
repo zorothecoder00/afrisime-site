@@ -15,6 +15,8 @@ export type CheckoutRequest = {
   method: string;
   returnUrl: string;
   customer: { name: string; email: string; phone: string };
+  /** Pays de la commande (TG, BJ…) ; FedaPay ne traite que le FCFA. */
+  country: string;
 };
 
 export interface PaymentProvider {
@@ -52,9 +54,12 @@ const FEDAPAY_STATES: Record<string, PaymentState> = {
   expired: 'annule',
 };
 
-/** Numéro local togolais (8 chiffres) pour le formulaire FedaPay. */
-function localPhone(phone: string) {
-  return phone.replace(/\D/g, '').slice(-8);
+/** Numéro local pour le formulaire FedaPay : 8 chiffres au Togo, 10 au Bénin (01…), sans l'indicatif. */
+function localPhone(phone: string, country: string) {
+  const digits = phone.replace(/\D/g, '').replace(/^00/, '');
+  const prefix = country === 'BJ' ? '229' : '228';
+  const local = digits.startsWith(prefix) && digits.length > 10 ? digits.slice(prefix.length) : digits;
+  return country === 'BJ' ? local.slice(-10) : local.slice(-8);
 }
 
 const fedapayProvider: PaymentProvider = {
@@ -74,7 +79,7 @@ const fedapayProvider: PaymentProvider = {
           firstname,
           lastname: rest.join(' ') || firstname,
           email: req.customer.email,
-          phone_number: { number: localPhone(req.customer.phone), country: 'tg' },
+          phone_number: { number: localPhone(req.customer.phone, req.country), country: req.country.toLowerCase() },
         },
       }),
     });

@@ -2,6 +2,8 @@
 import type { ProductFeature, ProductVariant, products } from '../db/schema';
 import { bool, int, isSlug, optionalStr, rows, slugify, str } from './admin';
 import { MAX_QTY } from './sale-modes';
+import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from './countries';
+import { parseAmount } from './format';
 
 export const PRODUCT_STATUSES = ['disponible', 'sur-commande', 'indisponible', 'devis'] as const;
 export const PRODUCT_BADGES = ['nouveau', 'promotion', 'populaire', 'rupture', 'b2b', 'sur-commande'] as const;
@@ -37,12 +39,44 @@ function parseSale(r: Record<string, string>, variant: ProductVariant): string |
   if (Object.keys(sale).length) variant.sale = sale;
 }
 
+/**
+ * Prix d'un format au Bénin et au Ghana (colonnes « bj_* », « gh_* » : prix, prix barré, carton, gros),
+ * dans la monnaie du pays. Bénin : facultatif (prix du Togo à défaut). Ghana : sans prix, le format
+ * n'y est pas vendu. Renvoie un message d'erreur éventuel.
+ */
+function parseCountryPrices(r: Record<string, string>, variant: ProductVariant, countries: CountryCode[]): string | undefined {
+  const byCountry: NonNullable<ProductVariant['byCountry']> = {};
+  for (const country of ['BJ', 'GH'] as const) {
+    if (!countries.includes(country)) continue;
+    const key = country.toLowerCase();
+    const currency = currencyOf(country);
+    const [price, compareAtPrice, cartonPrice, grosPrice] = ['price', 'compare', 'carton', 'gros'].map((f) => parseAmount(r[`${key}_${f}`], currency));
+    const name = COUNTRIES[country].name;
+    if ([price, compareAtPrice, cartonPrice, grosPrice].some((n) => Number.isNaN(n))) return `${name} : montants invalides.`;
+    if (price === undefined) {
+      if (compareAtPrice !== undefined || cartonPrice !== undefined || grosPrice !== undefined) return `${name} : indiquez d'abord le prix à l'unité.`;
+      continue;
+    }
+    if (!(price > 0)) return `${name} : le prix doit être positif.`;
+    if (compareAtPrice !== undefined && !(compareAtPrice > price)) return `${name} : le prix barré doit être supérieur au prix.`;
+    if (cartonPrice !== undefined && !variant.sale?.carton?.price) return `${name} : prix carton sans vente au carton au Togo (renseignez d'abord la colonne Carton).`;
+    if (grosPrice !== undefined && !variant.sale?.gros?.price) return `${name} : prix de gros sans vente en gros au Togo (renseignez d'abord la colonne Gros).`;
+    byCountry[country] = Object.fromEntries(Object.entries({ price, compareAtPrice, cartonPrice, grosPrice }).filter(([, v]) => v !== undefined)) as { price: number };
+  }
+  if (Object.keys(byCountry).length) variant.byCountry = byCountry;
+}
+
 export function parseProductForm(form: FormData) {
   const errors: Record<string, string> = {};
   const name = str(form, 'name', 160);
   const slug = str(form, 'slug', 80) || slugify(name);
   const sku = str(form, 'sku', 40).toUpperCase();
   const status = str(form, 'status') as (typeof PRODUCT_STATUSES)[number];
+
+  // Pays de vente (au moins un) ; prix du Bénin et du Ghana lus avec chaque format.
+  // Sans la section « Pays de vente » (marqueur countries-sent absent) : Togo, comme avant l'ajout des pays.
+  const countries = form.has('countries-sent') ? COUNTRY_CODES.filter((c) => form.getAll('countries').includes(c)) : (['TG'] as CountryCode[]);
+  if (!countries.length) errors.countries = 'Choisissez au moins un pays de vente.';
 
   const variants: ProductVariant[] = [];
   const seenVariantIds = new Set<string>();
@@ -68,6 +102,8 @@ export function parseProductForm(form: FormData) {
     // Vente à l'unité, au carton et en gros (colonnes « unite_* », « carton_* », « gros_* »).
     const saleError = parseSale(r, variant);
     if (saleError) errors.variants = `Format « ${r.label || i + 1} » : ${saleError}`;
+    const countryError = parseCountryPrices(r, variant, countries);
+    if (countryError) errors.variants = `Format « ${r.label || i + 1} » : ${countryError}`;
     if (!r.label || !Number.isFinite(price) || price < 0) errors.variants = `Format ${i + 1} : libellé et prix sont obligatoires.`;
     else if (seenVariantIds.has(id)) errors.variants = `Deux formats ont le même identifiant « ${id} ».`;
     else if (variant.compareAtPrice !== undefined && !(variant.compareAtPrice > variant.price)) errors.variants = `Format « ${r.label} » : le prix barré doit être supérieur au prix.`;
@@ -76,6 +112,7 @@ export function parseProductForm(form: FormData) {
     variants.push(variant);
   }
   if (!variants.length) errors.variants ??= 'Ajoutez au moins un format avec son prix.';
+  if (countries.includes('GH') && !variants.some((v) => v.byCountry?.GH)) errors.variants ??= 'Ghana : indiquez le prix en cedis d’au moins un format.';
 
   const features: ProductFeature[] = rows(form, 'features')
     .filter((r) => r.label && r.value)
@@ -105,6 +142,7 @@ export function parseProductForm(form: FormData) {
     related: form.getAll('related').map(String).slice(0, 12),
     leadTime: optionalStr(form, 'leadTime', 80),
     published: bool(form, 'published'),
+    countries: countries.filter(isCountry),
     seoTitle: optionalStr(form, 'seoTitle', 70),
     seoDescription: optionalStr(form, 'seoDescription', 170),
   };

@@ -14,8 +14,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   } catch {
     return json({ error: 'Requête invalide.' }, 400);
   }
-  const result = await quote({ items: body.items, zoneId: body.zoneId, promoCode: body.promoCode, priceType: body.priceType, user: locals.user });
+  const result = await quote({ items: body.items, zoneId: body.zoneId, promoCode: body.promoCode, priceType: body.priceType, user: locals.user, country: locals.country });
   return json({
+    country: result.country,
+    currency: result.currency,
     lines: result.lines,
     problems: result.problems,
     totals: result.totals,

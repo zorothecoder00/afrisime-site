@@ -35,6 +35,9 @@ export type Order = {
   /** Type de prix choisi (ex. prix à crédit) ; absent : prix normal. */
   priceType?: { id: string; label: string } | null;
   totals: { subtotal: number; discount: number; delivery: number; total: number };
+  /** Pays de la commande et monnaie des montants (XOF ; GHS en pesewas). Absents : Togo, FCFA. */
+  country?: string;
+  currency?: string;
   createdAt: string;
   paidAt?: string | null;
 };

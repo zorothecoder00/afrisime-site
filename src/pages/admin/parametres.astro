@@ -3,14 +3,16 @@
 // (e-commerce manager), état des intégrations (lecture seule : réglées par variables d'environnement).
 import AdminLayout from '../../components/AdminLayout.astro';
 import { cardTint } from '../../lib/tints';
-import { bool, int, isSlug, rows, safeHref, str } from '../../lib/admin';
+import { bool, isSlug, rows, safeHref, str } from '../../lib/admin';
 import { audit } from '../../lib/audit';
 import { emailConfigured } from '../../lib/notifications';
 import { crmConfigured, erpConfigured } from '../../lib/integrations';
 import { erpWebhookConfigured } from '../../lib/erp-auth';
 import { getPaymentProvider } from '../../lib/payments/providers';
 import { can } from '../../lib/roles';
-import { getSettings, saveSettings } from '../../lib/settings';
+import { commerceOf, getSettings, saveSettings } from '../../lib/settings';
+import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from '../../lib/countries';
+import { amountInput, CURRENCY_LABEL, parseAmount } from '../../lib/format';
 import { isValidEmail } from '../../lib/validation';
 import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl } from '../../lib/media';
 import { showcaseSource } from '../../lib/content';
@@ -102,14 +104,17 @@ if (Astro.request.method === 'POST') {
 
   if (action === 'livraison') {
     if (!canCommerce) return new Response('Accès refusé.', { status: 403 });
+    // Livraison et paiement d'un pays (onglet) ; frais et seuil dans la monnaie du pays.
+    const country: CountryCode = isCountry(str(form, 'country')) ? (str(form, 'country') as CountryCode) : 'TG';
+    const currency = currencyOf(country);
     const zones: DeliveryZone[] = rows(form, 'zones')
       .filter((r) => r.id && r.label)
-      .map((r) => ({ id: r.id.slice(0, 40), label: r.label.slice(0, 120), fee: Math.max(0, Math.round(Number(r.fee) || 0)), delay: (r.delay ?? '').slice(0, 60), freeAbove: r.freeAbove === 'on', active: r.active === 'on' }));
+      .map((r) => ({ id: r.id.slice(0, 40), label: r.label.slice(0, 120), fee: Math.max(0, parseAmount(r.fee, currency) || 0), delay: (r.delay ?? '').slice(0, 60), freeAbove: r.freeAbove === 'on', active: r.active === 'on' }));
     if (!zones.length) errors.push('Au moins une zone de livraison est nécessaire.');
     if (zones.some((z) => !isSlug(z.id))) errors.push('Identifiant de zone invalide (minuscules, chiffres, tirets).');
     if (new Set(zones.map((z) => z.id)).size !== zones.length) errors.push('Deux zones ont le même identifiant.');
     const current = await getSettings();
-    const methods: PaymentMethod[] = current.payments.methods.map((m) => ({
+    const methods: PaymentMethod[] = commerceOf(current, country).payments.methods.map((m) => ({
       ...m,
       label: str(form, `pay-${m.id}-label`, 80) || m.label,
       description: str(form, `pay-${m.id}-description`, 160),
@@ -117,8 +122,14 @@ if (Astro.request.method === 'POST') {
     }));
     if (!methods.some((m) => m.enabled)) errors.push('Au moins un moyen de paiement doit rester actif.');
     if (!errors.length) {
-      await saveSettings('delivery', { zones, freeThreshold: int(form, 'freeThreshold') ?? 0 }, me.id);
-      await saveSettings('payments', { methods }, me.id);
+      const delivery = { zones, freeThreshold: parseAmount(str(form, 'freeThreshold'), currency) || 0 };
+      if (country === 'TG') {
+        await saveSettings('delivery', delivery, me.id);
+        await saveSettings('payments', { methods }, me.id);
+      } else {
+        await saveSettings('countries', { ...current.countries, [country]: { delivery, payments: { methods } } }, me.id);
+      }
+      return Astro.redirect(`/admin/parametres?ok=livraison&livraison=${country}#livraison`, 303);
     }
   }
 
@@ -140,7 +151,11 @@ const integrations = [
   { label: 'CRM : envoi des leads', ok: crmConfigured(), detail: 'CRM_API_URL + CRM_API_TOKEN' },
   { label: 'Tâche planifiée (relances, vérifications)', ok: !!CRON_SECRET, detail: 'CRON_SECRET' },
 ];
-const zones = [...s.delivery.zones, { id: '', label: '', fee: 0, delay: '', freeAbove: false, active: true }];
+// Onglet « Livraison et paiement » : un pays à la fois (?livraison=BJ).
+const commerceCountry: CountryCode = isCountry(Astro.url.searchParams.get('livraison')) ? (Astro.url.searchParams.get('livraison') as CountryCode) : 'TG';
+const commerceCurrency = currencyOf(commerceCountry);
+const commerce = commerceOf(s, commerceCountry);
+const zones = [...commerce.delivery.zones, { id: '', label: '', fee: 0, delay: '', freeAbove: false, active: true }];
 const socials = [...s.social, { label: '', href: '' }];
 const ok = Astro.url.searchParams.get('ok');
 ---
@@ -182,19 +197,25 @@ const ok = Astro.url.searchParams.get('ok');
 
   {
     canCommerce && (
-      <form method="post" class:list={['card mt-6 p-5', cardTint(1)]}>
+      <form method="post" class:list={['card mt-6 scroll-mt-24 p-5', cardTint(1)]} id="livraison">
         <input type="hidden" name="action" value="livraison" />
-        <h2 class="text-xl">Livraison</h2>
+        <input type="hidden" name="country" value={commerceCountry} />
+        <nav class="mb-4 flex flex-wrap gap-2" aria-label="Pays">
+          {COUNTRY_CODES.map((c) => (
+            <a href={`?livraison=${c}#livraison`} class:list={['btn btn-sm', c === commerceCountry ? 'btn-primary' : 'btn-secondary']} aria-current={c === commerceCountry ? 'page' : undefined}>{COUNTRIES[c].name}</a>
+          ))}
+        </nav>
+        <h2 class="text-xl">Livraison · {COUNTRIES[commerceCountry].name}</h2>
         <p class="hint">Frais recalculés par le serveur à chaque commande. « Offerte au-delà du seuil » : livraison gratuite dès le montant ci-dessous.</p>
         <div class="mt-3 overflow-x-auto">
           <table class="w-full min-w-[760px] text-sm">
-            <thead class="text-left text-muted"><tr><th class="p-1">Identifiant</th><th class="p-1">Libellé</th><th class="p-1">Frais (FCFA)</th><th class="p-1">Délai</th><th class="p-1">Offerte au-delà du seuil</th><th class="p-1">Active</th><th /></tr></thead>
+            <thead class="text-left text-muted"><tr><th class="p-1">Identifiant</th><th class="p-1">Libellé</th><th class="p-1">Frais ({CURRENCY_LABEL[commerceCurrency]})</th><th class="p-1">Délai</th><th class="p-1">Offerte au-delà du seuil</th><th class="p-1">Active</th><th /></tr></thead>
             <tbody data-rows="zones">
               {zones.map((z, i) => (
                 <tr data-row>
                   <td class="p-1"><input name={`zones[${i}][id]`} value={z.id} class="input !py-2" /></td>
                   <td class="p-1"><input name={`zones[${i}][label]`} value={z.label} class="input !py-2" /></td>
-                  <td class="p-1"><input name={`zones[${i}][fee]`} value={z.fee} inputmode="numeric" class="input !py-2" /></td>
+                  <td class="p-1"><input name={`zones[${i}][fee]`} value={amountInput(z.fee, commerceCurrency)} inputmode="decimal" class="input !py-2" /></td>
                   <td class="p-1"><input name={`zones[${i}][delay]`} value={z.delay} class="input !py-2" /></td>
                   <td class="p-1 text-center"><input type="checkbox" name={`zones[${i}][freeAbove]`} checked={z.freeAbove} /></td>
                   <td class="p-1 text-center"><input type="checkbox" name={`zones[${i}][active]`} checked={z.active} /></td>
@@ -205,12 +226,13 @@ const ok = Astro.url.searchParams.get('ok');
           </table>
         </div>
         <button type="button" class="btn btn-secondary btn-sm mt-2" data-add-row="zones">+ Zone</button>
-        <label class="mt-4 block max-w-xs"><span class="label">Seuil de livraison offerte (FCFA)</span><input name="freeThreshold" value={s.delivery.freeThreshold} inputmode="numeric" class="input !py-2" /></label>
+        <label class="mt-4 block max-w-xs"><span class="label">Seuil de livraison offerte ({CURRENCY_LABEL[commerceCurrency]}, 0 : jamais)</span><input name="freeThreshold" value={amountInput(commerce.delivery.freeThreshold, commerceCurrency)} inputmode="decimal" class="input !py-2" /></label>
 
-        <h2 class="mt-8 text-xl">Moyens de paiement</h2>
+        <h2 class="mt-8 text-xl">Moyens de paiement · {COUNTRIES[commerceCountry].name}</h2>
+        {commerceCurrency !== 'XOF' && <p class="alert alert-info mt-3 text-sm">Paiement en ligne indisponible dans ce pays (FedaPay ne traite que le FCFA) : seul le paiement à la livraison est proposé.</p>}
         {!provider && <p class="alert alert-info mt-3 text-sm">Paiement en ligne non configuré (clé FedaPay manquante) : Mobile Money et carte bancaire sont masqués sur la page de commande, même cochés « Actif ». Seul le paiement à la livraison est proposé.</p>}
         <div class="mt-3 space-y-3">
-          {s.payments.methods.map((m) => (
+          {commerce.payments.methods.map((m) => (
             <div class="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[auto_1fr_2fr] sm:items-end">
               <label class="flex items-center gap-2 pb-2 text-sm font-semibold"><input type="checkbox" name={`pay-${m.id}-enabled`} checked={m.enabled} />Actif</label>
               <label class="block"><span class="label">Libellé</span><input name={`pay-${m.id}-label`} value={m.label} class="input !py-2" /></label>
@@ -218,7 +240,7 @@ const ok = Astro.url.searchParams.get('ok');
             </div>
           ))}
         </div>
-        <button class="btn btn-primary btn-sm mt-4">Enregistrer livraison et paiement</button>
+        <button class="btn btn-primary btn-sm mt-4">Enregistrer livraison et paiement ({COUNTRIES[commerceCountry].name})</button>
       </form>
     )
   }

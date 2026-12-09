@@ -8,13 +8,16 @@ import { db } from './db';
 
 export const ABANDONED_AFTER_HOURS = 24;
 
+// Montants : commandes en FCFA seulement (Togo, Bénin) ; les cedis du Ghana ne s'additionnent pas
+// aux FCFA. Rapports séparés par pays : étape suivante.
 export async function commerceStats(since: Date) {
   const inPeriod = gte(orders.createdAt, since);
   const [totals] = await db
     .select({
       orders: count(),
-      revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'annulee'), 0)`.mapWith(Number),
+      revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'annulee' and ${orders.currency} = 'XOF'), 0)`.mapWith(Number),
       valid: sql<number>`count(*) filter (where ${orders.status} <> 'annulee')`.mapWith(Number),
+      validFcfa: sql<number>`count(*) filter (where ${orders.status} <> 'annulee' and ${orders.currency} = 'XOF')`.mapWith(Number),
       cancelled: sql<number>`count(*) filter (where ${orders.status} = 'annulee')`.mapWith(Number),
       awaitingPayment: sql<number>`count(*) filter (where ${orders.status} = 'en-attente-paiement')`.mapWith(Number),
       paidOnline: sql<number>`count(*) filter (where ${orders.paidAt} is not null)`.mapWith(Number),
@@ -28,7 +31,7 @@ export async function commerceStats(since: Date) {
     .select({
       day: sql<string>`to_char(date_trunc('day', ${orders.createdAt}), 'YYYY-MM-DD')`,
       orders: count(),
-      revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'annulee'), 0)`.mapWith(Number),
+      revenue: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'annulee' and ${orders.currency} = 'XOF'), 0)`.mapWith(Number),
     })
     .from(orders)
     .where(inPeriod)
@@ -43,7 +46,7 @@ export async function commerceStats(since: Date) {
     })
     .from(orderLines)
     .innerJoin(orders, eq(orders.id, orderLines.orderId))
-    .where(and(inPeriod, ne(orders.status, 'annulee')))
+    .where(and(inPeriod, ne(orders.status, 'annulee'), eq(orders.currency, 'XOF')))
     .groupBy(orderLines.name)
     .orderBy(desc(sql`2`))
     .limit(10);
@@ -55,7 +58,7 @@ export async function commerceStats(since: Date) {
     .groupBy(orders.deliveryZone)
     .orderBy(desc(count()));
 
-  return { ...totals, averageBasket: totals.valid ? Math.round(totals.revenue / totals.valid) : 0, byDay, topProducts, byZone };
+  return { ...totals, averageBasket: totals.validFcfa ? Math.round(totals.revenue / totals.validFcfa) : 0, byDay, topProducts, byZone };
 }
 
 /**

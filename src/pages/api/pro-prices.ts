@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   if (!locals.user) return json({ pro: false, prices: {}, types: {} });
   const pro = isValidatedPro(locals.user);
   const ids = new Set((url.searchParams.get('ids') ?? '').split(',').slice(0, 50));
-  const [{ products }, allTypes] = await Promise.all([getCatalog(), listPriceTypes()]);
+  const [{ products }, allTypes] = await Promise.all([getCatalog({ country: locals.country }), listPriceTypes()]);
   // Les types ouverts à tous sont déjà dans la page.
   const types = allTypes.filter((t) => t.audience !== 'tous' && canUsePriceType(t, { loggedIn: true, pro }));
   const prices: Record<string, Record<string, number>> = {};

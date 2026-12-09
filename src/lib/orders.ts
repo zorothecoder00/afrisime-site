@@ -25,6 +25,8 @@ export function toOrder(row: OrderRow, lines: LineRow[]): Order {
     paymentMethod: row.paymentMethod,
     priceType: row.priceType ? { id: row.priceType, label: row.priceTypeLabel ?? row.priceType } : null,
     totals: { subtotal: row.subtotal, discount: row.discount, delivery: row.delivery, total: row.total },
+    country: row.country,
+    currency: row.currency,
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,
   };
@@ -74,6 +76,8 @@ export async function saveOrder(order: Order, idempotencyKey: string, userId: st
         priceTypeLabel: order.priceType?.label ?? null,
         promoCode,
         ...order.totals,
+        country: order.country ?? 'TG',
+        currency: order.currency ?? 'XOF',
         createdAt: new Date(order.createdAt),
       })
       .onConflictDoNothing({ target: orders.idempotencyKey })

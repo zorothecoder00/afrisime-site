@@ -22,7 +22,7 @@ const showcase = showcaseSettings.enabled
     })
   : [];
 
-const { products, categories: allCategories, brands, categoryOf, brandOf } = await getCatalog();
+const { products, categories: allCategories, brands, categoryOf, brandOf } = await getCatalog({ country: Astro.locals.country });
 // Rayons principaux seulement ; leurs sous-catégories sont comptées avec eux.
 const categories = topCategories(allCategories);
 const popular = [...products].sort((a, b) => b.data.popularity - a.data.popularity).slice(0, 8);

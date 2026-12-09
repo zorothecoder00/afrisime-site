@@ -4,6 +4,7 @@ import Logo from './ui/Logo.astro';
 import { activeCampaigns } from '../lib/promotions';
 import { contactLinks, getSettings } from '../lib/settings';
 import { getPageTexts } from '../lib/page-texts';
+import { COUNTRIES, COUNTRY_CODES } from '../lib/countries';
 
 const { navigation: NAV, contact } = await getSettings();
 // Libellés des boutons pro : Textes du site › En-tête et pied de page.
@@ -42,7 +43,7 @@ const isActive = (href: string) => {
 </div>
 
 <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" data-header>
-  <div class="container-page flex items-center gap-3 py-3 lg:gap-6">
+  <div class="container-page flex items-center gap-3 py-3 lg:gap-4">
     <button
       type="button"
       class="btn-ghost btn btn-sm -ml-2 lg:hidden"
@@ -58,7 +59,7 @@ const isActive = (href: string) => {
     </a>
 
     <!-- Navigation desktop (dans la barre d'en-tête) -->
-    <nav aria-label="Navigation principale" class="hidden min-w-0 flex-1 lg:ml-4 lg:block xl:ml-6" data-desktop-nav>
+    <nav aria-label="Navigation principale" class="hidden min-w-0 flex-1 lg:ml-2 lg:block" data-desktop-nav>
       <!-- Si le menu ne tient pas sur la ligne, l'en-tête passe en menu burger (script plus bas). -->
       <ul class="flex items-center justify-center-safe gap-0.5">
         {
@@ -95,6 +96,30 @@ const isActive = (href: string) => {
     <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">
       <!-- Masqué sur ordinateur : l'onglet Solutions B2B mène déjà à cette page. -->
       <a href="/b2b" class="btn btn-accent btn-sm hidden sm:inline-flex lg:hidden">{t.headerPro}</a>
+      <!-- Pays de la boutique : libellé rempli par le script (les pages en cache sont identiques pour tous).
+           Absent du back-office, qui n'est pas filtré par ce choix. -->
+      {!Astro.url.pathname.startsWith('/admin') && (
+      <details class="relative" data-country-switch>
+        <summary class="btn btn-ghost btn-sm cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden" aria-label="Choisir le pays de la boutique">
+          <span class="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-extrabold text-brand-800 ring-1 ring-brand-200" data-country-flag aria-hidden="true">TG</span>
+          <span class="hidden text-sm font-semibold 2xl:inline" data-country-name>{COUNTRIES.TG.name}</span>
+          <span class="hidden 2xl:inline"><Icon name="down" size={14} /></span>
+        </summary>
+        <ul class="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-line bg-white p-1 shadow-lg">
+          <li class="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Boutique</li>
+          {
+            COUNTRY_CODES.map((c) => (
+              <li>
+                <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
+                  <span class="w-7 rounded-md bg-canvas py-0.5 text-center text-xs font-extrabold text-brand-800" aria-hidden="true">{c}</span>
+                  {COUNTRIES[c].name}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </details>
+      )}
       <a href="/compte" class="btn btn-ghost btn-sm" aria-label="Mon compte">
         <Icon name="user" size={22} />
       </a>
@@ -163,7 +188,16 @@ const isActive = (href: string) => {
 
 <script>
   import { showStaffLinks } from '../scripts/staff';
+  import { ensureCountry, renderCountrySwitch } from '../scripts/country';
   showStaffLinks();
+
+  // Pays de la boutique (cookie) ; à la première visite d'une page en cache, demandé au serveur.
+  renderCountrySwitch();
+  ensureCountry().then(renderCountrySwitch);
+  document.addEventListener('click', (e) => {
+    const sw = document.querySelector<HTMLDetailsElement>('[data-country-switch]');
+    if (sw?.open && !sw.contains(e.target as Node)) sw.open = false;
+  });
 
   const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
   const menu = document.getElementById('menu-mobile');
