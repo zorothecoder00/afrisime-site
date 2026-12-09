@@ -159,3 +159,16 @@ html[data-sale-mode="carton"] [data-mode-price="unite"],
 html[data-sale-mode="gros"] [data-mode-price="unite"] { display: none; }
 html[data-sale-mode="carton"] [data-mode-price="carton"],
 html[data-sale-mode="gros"] [data-mode-price="gros"] { display: block; }
+
+/* Textes mis en forme depuis le back-office (barre d'outils, src/scripts/rich-text.ts) :
+   descriptions produit, réponses de la FAQ, offres d'emploi, programmes, mot de bienvenue. */
+.rich-text > * + * { margin-top: 0.75em; }
+.rich-text h2 { font-size: 1.35em; margin-top: 1.25em; }
+.rich-text h3 { font-size: 1.15em; margin-top: 1em; }
+.rich-text ul { list-style: disc; padding-left: 1.4em; }
+.rich-text ol { list-style: decimal; padding-left: 1.4em; }
+.rich-text li + li { margin-top: 0.25em; }
+.rich-text strong { font-weight: 700; color: inherit; }
+.rich-text ins { text-decoration: underline; text-underline-offset: 3px; }
+.rich-text a { font-weight: 600; text-decoration: underline; }
+.rich-text blockquote { border-left: 4px solid var(--color-accent-500, #e9a23b); padding-left: 1em; font-style: italic; }

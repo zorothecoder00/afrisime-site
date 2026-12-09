@@ -5,6 +5,7 @@ import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
 import { imageUrl } from '../../lib/media';
 import { getPageTexts } from '../../lib/page-texts';
 import { getProject, PROJECT_KINDS } from '../../lib/projects';
+import { plainText, renderRichText } from '../../lib/markdown';
 
 const [project, t] = await Promise.all([getProject(Astro.params.id ?? ''), getPageTexts('programmes')]);
 if (!project || !project.published) return new Response(null, { status: 404, statusText: 'Not Found' });
@@ -12,7 +13,7 @@ if (!project || !project.published) return new Response(null, { status: 404, sta
 const statusLabel = { 'a-venir': t.statusUpcoming, 'en-cours': t.statusOngoing, termine: t.statusDone };
 const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire', termine: 'badge-sur-commande' } as const;
 const section = project.kind === 'programme' ? 'programmes' : 'projets';
-const description = (project.summary || project.text).replace(/\s+/g, ' ').slice(0, 160);
+const description = project.summary || plainText(project.text, 160);
 ---
 
 <Layout title={project.title} description={description} imageId={project.imageId || undefined}>
@@ -28,9 +29,7 @@ const description = (project.summary || project.text).replace(/\s+/g, ' ').slice
     {project.imageId && <img src={imageUrl(project.imageId)} alt="" class="mt-8 aspect-[16/9] w-full rounded-2xl object-cover" />}
     {
       project.text && (
-        <div class="prose-afs mt-8">
-          {project.text.split(/\n\s*\n/).map((para) => <p class="whitespace-pre-line">{para}</p>)}
-        </div>
+        <div class="prose-afs rich-text mt-8" set:html={renderRichText(project.text)} />
       )
     }
     <a href={`/programmes#${section}`} class="mt-10 inline-block font-bold text-brand-700 hover:underline">← Tous les programmes et projets</a>

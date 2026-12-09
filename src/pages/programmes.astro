@@ -6,6 +6,7 @@ import { imageUrl } from '../lib/media';
 import { getPageTexts } from '../lib/page-texts';
 import { listPublishedProjects, type ProjectKind } from '../lib/projects';
 import { cardTint } from '../lib/tints';
+import { plainText } from '../lib/markdown';
 
 // Programmes et projets gérés dans le back-office (Programmes & projets) ;
 // textes dans Textes du site › Programmes & Projets.
@@ -53,7 +54,7 @@ const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire',
                         <a href={`/programmes/${p.id}`} class="after:absolute after:inset-0 hover:text-brand-700">{p.title}</a>
                       </h3>
                       {/* Texte court : résumé (ou début de la description) sur 3 lignes ; le détail est sur la page du programme. */}
-                      {(p.summary || p.text) && <p class="mt-2 line-clamp-3 text-sm text-ink/80">{p.summary || p.text}</p>}
+                      {(p.summary || p.text) && <p class="mt-2 line-clamp-3 text-sm text-ink/80">{p.summary || plainText(p.text, 400)}</p>}
                       <span class="mt-auto pt-4 text-sm font-bold text-brand-700">Voir plus →</span>
                     </div>
                   </article>

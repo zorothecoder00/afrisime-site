@@ -237,7 +237,7 @@ const ok = Astro.url.searchParams.get('ok');
         <label class="block"><span class="label">Fonction</span><input name="role" value={s.welcome.role} maxlength="120" class="input !py-2" /></label>
         <label class="block sm:col-span-2">
           <span class="label">Message</span>
-          <textarea name="message" rows="10" maxlength="4000" class="input">{s.welcome.message}</textarea>
+          <textarea name="message" rows="10" maxlength="4000" class="input" data-rich>{s.welcome.message}</textarea>
           <span class="hint block">Laissez une ligne vide entre deux paragraphes.</span>
         </label>
         <div class="sm:col-span-2">

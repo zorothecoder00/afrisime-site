@@ -32,6 +32,7 @@
     "better-auth": "^1.7.6",
     "drizzle-orm": "^0.45.3",
     "markdown-it": "^15.0.2",
+    "markdown-it-ins": "^4.0.0",
     "postgres": "^3.4.9",
     "sharp": "^0.35.4",
     "tailwindcss": "^4.3.3",

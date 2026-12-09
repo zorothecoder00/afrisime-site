@@ -29,7 +29,7 @@ const { p, position } = Astro.props;
 <label class="block sm:col-span-4"><span class="label">Résumé</span><input name="summary" value={p?.summary ?? ''} maxlength="300" class="input !py-2" /></label>
 <label class="block sm:col-span-4">
   <span class="label">Description</span>
-  <textarea name="text" rows="5" maxlength="4000" class="input">{p?.text ?? ''}</textarea>
+  <textarea name="text" rows="5" maxlength="4000" class="input" data-rich>{p?.text ?? ''}</textarea>
   <span class="hint block">Laissez une ligne vide entre deux paragraphes.</span>
 </label>
 <div class="sm:col-span-4">

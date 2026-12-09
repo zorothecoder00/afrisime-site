@@ -150,10 +150,10 @@ const scheduled = draft.status === 'publie' && draft.publishedAt && draft.publis
           <label class="block sm:col-span-2"><span class="label">Chapeau / extrait</span><textarea name="excerpt" rows="2" maxlength="400" class="input">{draft.excerpt}</textarea></label>
           <label class="block sm:col-span-2">
             <span class="label">Texte</span>
-            <textarea name="body" rows="18" class="input font-mono text-[13px]">{draft.body}</textarea>
+            <textarea name="body" rows="18" class="input" data-rich="article">{draft.body}</textarea>
             <span class="hint block">
-              Mise en forme Markdown : <code>## Intertitre</code>, <code>**gras**</code>, <code>- liste</code>, <code>[lien](https://…)</code>,
-              image : <code>![description](/img/…)</code> (code à copier depuis Médias).
+              Utilisez la barre d'outils (gras, souligné, intertitres, listes, lien…) et « Aperçu » pour voir le rendu.
+              Image : <code>![description](/img/…)</code> (code à copier depuis Médias).
             </span>
           </label>
         </section>

@@ -129,7 +129,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
             </select>
           </label>
           <label class="block sm:col-span-2"><span class="label">Résumé</span><input name="summary" maxlength="300" class="input" value={draft.summary} /></label>
-          <label class="block sm:col-span-2"><span class="label">Description détaillée</span><textarea name="description" rows="6" maxlength="5000" class="input">{draft.description}</textarea><span class="hint block">Laissez une ligne vide entre deux paragraphes.</span></label>
+          <label class="block sm:col-span-2"><span class="label">Description détaillée</span><textarea name="description" rows="6" maxlength="5000" class="input" data-rich>{draft.description}</textarea><span class="hint block">Laissez une ligne vide entre deux paragraphes.</span></label>
           <fieldset class="sm:col-span-2">
             <legend class="label">Origine</legend>
             <div class="flex gap-4 text-sm">

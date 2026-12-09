@@ -7,6 +7,7 @@ import Icon from '../components/ui/Icon.astro';
 import { listPublishedJobs } from '../lib/jobs';
 import { getPageTexts } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
+import { renderRichText } from '../lib/markdown';
 
 // Offres gérées dans le back-office (Offres d'emploi) ; textes dans Textes du site › Carrières.
 const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carrieres')]);
@@ -28,7 +29,7 @@ const [jobs, t] = await Promise.all([listPublishedJobs(), getPageTexts('carriere
                 <div>
                   <h3 class="text-lg">{j.title}</h3>
                   {(j.place || j.contract) && <p class="text-sm text-muted">{[j.place, j.contract].filter(Boolean).join(' · ')}</p>}
-                  {j.text && <p class="mt-1 whitespace-pre-line text-sm">{j.text}</p>}
+                  {j.text && <div class="rich-text mt-1 text-sm" set:html={renderRichText(j.text)} />}
                 </div>
                 <a href="#candidature" class="btn btn-secondary btn-sm shrink-0" data-job={j.title}>Postuler</a>
               </li>

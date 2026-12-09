@@ -62,7 +62,7 @@ const items = await db.select().from(faqItems).orderBy(asc(faqItems.position), a
                   <input type="hidden" name="id" value={q.id} />
                   <label class="block sm:col-span-3"><span class="label">Question</span><input name="question" value={q.question} class="input !py-2" /></label>
                   <label class="block"><span class="label">Ordre</span><input name="position" value={q.position} inputmode="numeric" class="input !py-2" /></label>
-                  <label class="block sm:col-span-4"><span class="label">Réponse</span><textarea name="answer" rows="3" class="input">{q.answer}</textarea></label>
+                  <label class="block sm:col-span-4"><span class="label">Réponse</span><textarea name="answer" rows="3" class="input" data-rich>{q.answer}</textarea></label>
                   <label class="block">
                     <span class="label">Rubrique</span>
                     <select name="group" class="input !py-2">{FAQ_GROUPS.map((x) => <option value={x.id} selected={x.id === q.group}>{x.title}</option>)}</select>
@@ -84,7 +84,7 @@ const items = await db.select().from(faqItems).orderBy(asc(faqItems.position), a
     <h2 class="text-lg sm:col-span-4">Nouvelle question</h2>
     <label class="block sm:col-span-3"><span class="label">Question</span><input name="question" required class="input !py-2" /></label>
     <label class="block"><span class="label">Ordre</span><input name="position" value={items.length + 1} inputmode="numeric" class="input !py-2" /></label>
-    <label class="block sm:col-span-4"><span class="label">Réponse</span><textarea name="answer" rows="3" required class="input"></textarea></label>
+    <label class="block sm:col-span-4"><span class="label">Réponse</span><textarea name="answer" rows="3" required class="input" data-rich></textarea></label>
     <label class="block">
       <span class="label">Rubrique</span>
       <select name="group" class="input !py-2">{FAQ_GROUPS.map((x) => <option value={x.id}>{x.title}</option>)}</select>

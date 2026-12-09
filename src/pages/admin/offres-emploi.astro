@@ -67,7 +67,7 @@ const jobs = await listJobs();
             <label class="block"><span class="label">Ordre</span><input name="position" value={j.position} inputmode="numeric" class="input !py-2" /></label>
             <label class="block sm:col-span-2"><span class="label">Lieu</span><input name="place" value={j.place} maxlength="80" class="input !py-2" /></label>
             <label class="block sm:col-span-2"><span class="label">Contrat</span><input name="contract" value={j.contract} maxlength="60" class="input !py-2" /></label>
-            <label class="block sm:col-span-4"><span class="label">Description</span><textarea name="text" rows="3" maxlength="1000" class="input">{j.text}</textarea></label>
+            <label class="block sm:col-span-4"><span class="label">Description</span><textarea name="text" rows="3" maxlength="1000" class="input" data-rich>{j.text}</textarea></label>
             <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="published" checked={j.published} />Publiée</label>
             <div class="flex items-end gap-2 sm:col-span-3">
               <button name="action" value="update" class="btn btn-primary btn-sm">Enregistrer</button>
@@ -85,7 +85,7 @@ const jobs = await listJobs();
     <label class="block"><span class="label">Ordre</span><input name="position" value={jobs.length + 1} inputmode="numeric" class="input !py-2" /></label>
     <label class="block sm:col-span-2"><span class="label">Lieu</span><input name="place" maxlength="80" class="input !py-2" placeholder="Ex. : Lomé" /></label>
     <label class="block sm:col-span-2"><span class="label">Contrat</span><input name="contract" maxlength="60" class="input !py-2" placeholder="Ex. : CDI, CDD 6 mois, stage" /></label>
-    <label class="block sm:col-span-4"><span class="label">Description</span><textarea name="text" rows="3" maxlength="1000" class="input"></textarea></label>
+    <label class="block sm:col-span-4"><span class="label">Description</span><textarea name="text" rows="3" maxlength="1000" class="input" data-rich></textarea></label>
     <label class="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="published" checked />Publiée</label>
     <div class="flex items-end sm:col-span-3"><button name="action" value="create" class="btn btn-primary btn-sm">Ajouter l'offre</button></div>
   </form>

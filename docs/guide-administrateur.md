@@ -82,11 +82,17 @@ Si l'ERP est branché, il met à jour prix, statuts et stocks tout seul (webhook
 - **Campagnes** : bloc « Offres du moment » de l'accueil, ou bandeau en haut de toutes les pages, avec dates de début et de fin.
 - **Prix barrés** : sur chaque produit (voir 5). Ajoutez le badge « Promotion » pour qu'il apparaisse dans le filtre « En promotion ».
 
+### Mise en forme des textes
+
+Au-dessus des zones de texte long (texte des articles, description des produits, réponses de la FAQ, offres d'emploi, programmes et projets, mot de bienvenue), une **barre d'outils** comme dans un traitement de texte : **G** gras, *I* italique, <u>S</u> souligné, barré, intertitres (articles), liste à puces, liste numérotée, citation, lien. Sélectionnez le texte puis cliquez l'outil ; recliquez pour retirer le gras, l'italique, le souligné ou le barré. Raccourcis : Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K (lien), Ctrl+Z pour annuler. « Aperçu » montre le rendu tel qu'il apparaîtra sur le site.
+
+Dans la zone, la mise en forme apparaît sous forme de petits repères (`**gras**`, `++souligné++`, `- liste`…) : c'est normal, ils sont remplacés par la mise en forme sur le site.
+
 ## 7. Publier des contenus
 
 **Contenus** gère les articles de la section Média (actualités, conseils, vidéos, événements, communiqués) (onglet **Articles & médias**) et les **pages légales** (onglet **Pages légales** : CGV, mentions légales, confidentialité, livraison & retours, cookies). Les textes des pages principales (accueil, Qui sommes-nous, B2B…) se modifient dans **Textes du site**, pas ici.
 
-1. **Nouveau contenu** : type, titre, chapeau, texte. Le texte utilise une mise en forme simple (Markdown) : `## Intertitre`, `**gras**`, `- liste`, `[lien](https://…)`. Pour une image, copiez son « Code Markdown » depuis Médias.
+1. **Nouveau contenu** : type, titre, chapeau, texte. Mettez le texte en forme avec la barre d'outils (voir ci-dessous). Pour une image, copiez son « Code Markdown » depuis Médias.
 2. **Vidéo** : collez le lien YouTube ou Vimeo. **Événement** : date et lieu.
 3. **Prévisualiser** montre la page telle qu'elle sera publiée.
 4. **Éditeur** : « Soumettre à validation ». **Administrateur web** : « Publier » ; avec une date future, la publication est **programmée**. « Retirer du site » repasse en brouillon.

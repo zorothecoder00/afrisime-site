@@ -6,6 +6,7 @@ import Icon from '../components/ui/Icon.astro';
 import { getPageTexts } from '../lib/page-texts';
 import { cardTint } from '../lib/tints';
 import { contactLinks, getSettings } from '../lib/settings';
+import { plainText, renderRichText } from '../lib/markdown';
 
 // Questions : rubrique FAQ ; titres et encadré final : Textes du site › FAQ.
 const [faq, settings, t] = await Promise.all([listFaq(), getSettings(), getPageTexts('faq')]);
@@ -16,7 +17,7 @@ const groups = allGroups.filter((g) => faq.some((q) => q.group === g.id));
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: faq.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: q.answer } })),
+  mainEntity: faq.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: plainText(q.answer, 2000) } })),
 };
 ---
 
@@ -44,7 +45,7 @@ const jsonLd = {
                         {q.question}
                         <Icon name="down" size={18} class="shrink-0 transition group-open:rotate-180" />
                       </summary>
-                      <p class="mt-3 text-muted">{q.answer}</p>
+                      <div class="rich-text mt-3 text-muted" set:html={renderRichText(q.answer)} />
                     </details>
                   ))}
               </div>

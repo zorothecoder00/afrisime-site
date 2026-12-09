@@ -87,6 +87,9 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
 </Layout>
 
 <script>
+  import { initRichText } from '../scripts/rich-text';
   import { rememberStaff } from '../scripts/staff';
   rememberStaff();
+  // Barre d'outils de mise en forme sur les zones de texte long (textarea[data-rich]).
+  initRichText();
 </script>
