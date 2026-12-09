@@ -1,0 +1,38 @@
+---
+// Détail d'un programme ou d'un projet (lien « Voir plus » de la page Programmes & Projets).
+import Layout from '../../layouts/Layout.astro';
+import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
+import { imageUrl } from '../../lib/media';
+import { getPageTexts } from '../../lib/page-texts';
+import { getProject, PROJECT_KINDS } from '../../lib/projects';
+
+const [project, t] = await Promise.all([getProject(Astro.params.id ?? ''), getPageTexts('programmes')]);
+if (!project || !project.published) return new Response(null, { status: 404, statusText: 'Not Found' });
+
+const statusLabel = { 'a-venir': t.statusUpcoming, 'en-cours': t.statusOngoing, termine: t.statusDone };
+const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire', termine: 'badge-sur-commande' } as const;
+const section = project.kind === 'programme' ? 'programmes' : 'projets';
+const description = (project.summary || project.text).replace(/\s+/g, ' ').slice(0, 160);
+---
+
+<Layout title={project.title} description={description} imageId={project.imageId || undefined}>
+  <article class="container-page max-w-3xl py-10">
+    <Breadcrumbs items={[{ label: 'Programmes & Projets', href: '/programmes' }, { label: project.title }]} />
+    <p class="mt-8 flex flex-wrap items-center gap-2 text-sm text-muted">
+      <span class="badge badge-nouveau">{PROJECT_KINDS[project.kind]}</span>
+      <span class:list={['badge', statusBadge[project.status]]}>{statusLabel[project.status]}</span>
+      {[project.place, project.period].filter(Boolean).join(' · ')}
+    </p>
+    <h1 class="mt-4 text-3xl sm:text-5xl">{project.title}</h1>
+    {project.summary && <p class="mt-4 text-xl text-muted">{project.summary}</p>}
+    {project.imageId && <img src={imageUrl(project.imageId)} alt="" class="mt-8 aspect-[16/9] w-full rounded-2xl object-cover" />}
+    {
+      project.text && (
+        <div class="prose-afs mt-8">
+          {project.text.split(/\n\s*\n/).map((para) => <p class="whitespace-pre-line">{para}</p>)}
+        </div>
+      )
+    }
+    <a href={`/programmes#${section}`} class="mt-10 inline-block font-bold text-brand-700 hover:underline">← Tous les programmes et projets</a>
+  </article>
+</Layout>

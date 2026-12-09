@@ -41,20 +41,20 @@ const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire',
               <h2 class="text-3xl">{s.title}</h2>
               <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {items.map((p, i) => (
-                  <article class:list={['card flex flex-col overflow-hidden', cardTint(i)]}>
+                  <article class:list={['card relative flex flex-col overflow-hidden', cardTint(i)]}>
                     {p.imageId && <img src={imageUrl(p.imageId)} alt="" loading="lazy" class="aspect-[16/9] w-full object-cover" />}
                     <div class="flex flex-1 flex-col p-6">
                       <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
                         <span class:list={['badge', statusBadge[p.status]]}>{statusLabel[p.status]}</span>
                         {[p.place, p.period].filter(Boolean).join(' · ')}
                       </p>
-                      <h3 class="mt-3 text-xl">{p.title}</h3>
-                      {p.summary && <p class="mt-2 font-semibold text-ink/80">{p.summary}</p>}
-                      {p.text && (
-                        <div class="mt-3 space-y-3 text-sm text-muted">
-                          {p.text.split(/\n\s*\n/).map((para) => <p class="whitespace-pre-line">{para}</p>)}
-                        </div>
-                      )}
+                      <h3 class="mt-3 text-xl">
+                        {/* Lien étendu à toute la carte. */}
+                        <a href={`/programmes/${p.id}`} class="after:absolute after:inset-0 hover:text-brand-700">{p.title}</a>
+                      </h3>
+                      {/* Texte court : résumé (ou début de la description) sur 3 lignes ; le détail est sur la page du programme. */}
+                      {(p.summary || p.text) && <p class="mt-2 line-clamp-3 text-sm text-ink/80">{p.summary || p.text}</p>}
+                      <span class="mt-auto pt-4 text-sm font-bold text-brand-700">Voir plus →</span>
                     </div>
                   </article>
                 ))}
