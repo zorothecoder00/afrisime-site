@@ -29,6 +29,13 @@
       "when": 1790693562953,
       "tag": "0003_types_de_prix",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796809297182,
+      "tag": "0004_marque_facultative",
+      "breakpoints": true
     }
   ]
 }

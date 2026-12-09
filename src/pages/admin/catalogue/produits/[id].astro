@@ -110,9 +110,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
             </select>
           </label>
           <label class="block">
-            <span class="label">Marque</span>
-            <select name="brandId" required class="input">
-              <option value="">Choisir…</option>
+            <span class="label">Marque <span class="font-normal text-muted">(facultatif)</span></span>
+            <select name="brandId" class="input">
+              <option value="">Aucune marque</option>
               {brands.map((b) => <option value={b.id} selected={b.id === draft.brandId}>{b.data.name}</option>)}
             </select>
           </label>

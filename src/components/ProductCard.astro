@@ -106,8 +106,8 @@ const buyable = canBuyOnline(product);
 
     <p class="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted">
       <Icon name="check" size={14} class="text-brand-600" />
-      <span class="font-extrabold text-brand-700">{brand.data.name}</span>
-      <span>· {p.origin === 'local' ? 'Local' : 'Importé'}</span>
+      {brand.data.name && <span class="font-extrabold text-brand-700">{brand.data.name}</span>}
+      <span>{brand.data.name && '· '}{p.origin === 'local' ? 'Local' : 'Importé'}</span>
       <span class="inline-flex items-center gap-1">· <span class:list={['inline-block size-1.5 rounded-full', statusColor]} />{STATUS_LABELS[p.status]}</span>
     </p>
 

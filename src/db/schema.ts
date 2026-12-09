@@ -350,9 +350,8 @@ export const products = pgTable(
     categoryId: text('category_id')
       .notNull()
       .references(() => categories.id),
-    brandId: text('brand_id')
-      .notNull()
-      .references(() => brands.id),
+    /** Marque facultative : les marques sont créées par l'équipe dans Catalogue › Marques. */
+    brandId: text('brand_id').references(() => brands.id),
     summary: text('summary').notNull().default(''),
     description: text('description').notNull().default(''),
     features: jsonb('features').$type<ProductFeature[]>().notNull().default([]),

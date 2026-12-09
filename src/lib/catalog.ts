@@ -112,7 +112,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       sku: p.sku,
       name: p.name,
       category: { id: p.categoryId },
-      brand: { id: p.brandId },
+      brand: { id: p.brandId ?? '' },
       summary: p.summary,
       description: p.description,
       features: p.features,
@@ -142,7 +142,8 @@ export async function getCatalog(options: { includeUnpublished?: boolean } = {})
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const brandById = new Map(brands.map((b) => [b.id, b]));
   const fallbackCategory: Category = { id: '', data: { name: '—', description: '', icon: 'box', color: '#56665f', order: 0, image: null, parentId: null } };
-  const fallbackBrand: Brand = { id: '', data: { name: '—', description: '', logo: null } };
+  // Produit sans marque : nom vide, la marque n'est alors pas affichée.
+  const fallbackBrand: Brand = { id: '', data: { name: '', description: '', logo: null } };
   return {
     products,
     categories,

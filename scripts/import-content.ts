@@ -46,7 +46,7 @@ type SeedProduct = {
   sku: string;
   name: string;
   category: string;
-  brand: string;
+  brand?: string;
   summary: string;
   description: string;
   features?: { label: string; value: string }[];
@@ -88,7 +88,7 @@ for (const p of productRows) {
       sku: p.sku,
       name: p.name,
       categoryId: p.category,
-      brandId: p.brand,
+      brandId: p.brand ?? null,
       summary: p.summary,
       description: p.description,
       features: p.features ?? [],

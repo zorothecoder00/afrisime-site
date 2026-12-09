@@ -50,7 +50,7 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
 
 **Catalogue › Produits › Nouveau produit** (ou cliquez un produit) :
 
-1. **Identité** : nom, référence (SKU unique), catégorie, marque, résumé, description.
+1. **Identité** : nom, référence (SKU unique), catégorie, marque (facultative), résumé, description.
 2. **Formats et prix** : une ligne par format (Sac 5 kg, Carton de 12…) avec son prix. *Prix barré* = ancien prix affiché barré (promotion). *Prix pro* = prix réservé aux comptes pro validés. Une colonne supplémentaire par **type de prix** (ex. *Prix à crédit*) : laissez-la vide si le format n'est pas proposé à ce prix. L'identifiant du format sert à l'ERP (SKU du format = SKU produit + « - » + identifiant).
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
 4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges.
@@ -58,7 +58,7 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
 
 Les modifications sont visibles sur le site **en moins d'une minute**. Changer l'adresse d'un produit crée automatiquement une redirection depuis l'ancienne. Pour retirer un produit temporairement, décochez « Visible sur le site » plutôt que de le supprimer.
 
-**Catégories** et **Marques** (super administrateur, e-commerce manager, administrateur web) : ajout, modification, suppression ; nom, ordre d'affichage, couleur, icône et image (catégories), logo (marques). L'image ou le logo peut être remplacé ou retiré (« Retirer »). Une catégorie peut être rangée dans un **rayon principal** (catégorie parente) : c'est une **sous-catégorie** (ex. Épicerie › Riz), sur un seul niveau. Dans la boutique, les pastilles de rayon montrent les rayons principaux, chaque rayon affiche aussi les produits de ses sous-catégories, et le filtre Catégories les présente en arborescence. Une catégorie ou une marque utilisée par des produits ne peut pas être supprimée, ni un rayon qui a des sous-catégories.
+**Catégories** et **Marques** (super administrateur, e-commerce manager, administrateur web) : ajout, modification, suppression ; nom, ordre d'affichage, couleur, icône et image (catégories), logo (marques). L'image ou le logo peut être remplacé ou retiré (« Retirer »). Une catégorie peut être rangée dans un **rayon principal** (catégorie parente) : c'est une **sous-catégorie** (ex. Épicerie › Riz), sur un seul niveau. Dans la boutique, les pastilles de rayon montrent les rayons principaux, chaque rayon affiche aussi les produits de ses sous-catégories, et le filtre Catégories les présente en arborescence. Une catégorie utilisée par des produits ne peut pas être supprimée, ni un rayon qui a des sous-catégories. Les **marques** sont les vôtres : le site n'en fournit aucune. Supprimer une marque la retire des produits qui l'utilisent (ils restent en vente, sans marque). Tant qu'aucune marque n'existe, le bloc « Nos marques » de l'accueil et le filtre Marques de la boutique sont masqués.
 
 **Types de prix** (super administrateur, e-commerce manager) : prix proposés en plus du prix normal, par exemple **Prix à crédit** ou **Prix de gros**. Pour chaque type :
 

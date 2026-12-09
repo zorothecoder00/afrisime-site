@@ -52,7 +52,6 @@ export function parseProductForm(form: FormData) {
   if (!isSlug(slug)) errors.slug = 'Adresse invalide : minuscules, chiffres et tirets uniquement.';
   if (!/^[A-Z0-9-]{3,40}$/.test(sku)) errors.sku = 'Référence (SKU) invalide : lettres, chiffres et tirets.';
   if (!str(form, 'categoryId')) errors.categoryId = 'Choisissez une catégorie.';
-  if (!str(form, 'brandId')) errors.brandId = 'Choisissez une marque.';
   if (!PRODUCT_STATUSES.includes(status)) errors.status = 'Statut invalide.';
 
   const values: Omit<ProductInsert, 'id' | 'imageIds'> = {
@@ -60,7 +59,7 @@ export function parseProductForm(form: FormData) {
     slug,
     sku,
     categoryId: str(form, 'categoryId', 80),
-    brandId: str(form, 'brandId', 80),
+    brandId: str(form, 'brandId', 80) || null,
     summary: str(form, 'summary', 300),
     description: str(form, 'description', 5000),
     features,

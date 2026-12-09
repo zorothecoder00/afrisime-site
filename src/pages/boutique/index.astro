@@ -106,7 +106,7 @@ const legend = 'text-sm font-extrabold text-ink';
             <button type="submit" class="btn btn-secondary btn-sm mt-2 w-full">Appliquer</button>
           </fieldset>
 
-          <fieldset>
+          <fieldset hidden={brands.length === 0}>
             <legend class={legend}>Marques</legend>
             <ul class="mt-3 space-y-2">
               {

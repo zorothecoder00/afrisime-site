@@ -4,7 +4,6 @@
     "sku": "AFS-CER-001",
     "name": "Riz parfumé long grain",
     "category": "cereales",
-    "brand": "savana",
     "summary": "Riz parfumé long grain, cuisson rapide, idéal pour le riz au gras et le riz sauce.",
     "description": "Un riz long grain parfumé, trié et calibré, qui reste ferme à la cuisson. Disponible au détail pour les ménages et en sac de 25 ou 50 kg pour les commerçants et la restauration.",
     "features": [
@@ -29,7 +28,6 @@
     "sku": "AFS-CER-002",
     "name": "Maïs grain blanc",
     "category": "cereales",
-    "brand": "terroir-togo",
     "summary": "Maïs blanc local, séché et trié, pour la pâte (akoumé) et la farine.",
     "description": "Maïs blanc cultivé au Togo, séché naturellement et trié. Vendu en sac pour les ménages, les moulins et les revendeurs.",
     "features": [
@@ -52,7 +50,6 @@
     "sku": "AFS-CER-003",
     "name": "Farine de maïs fine",
     "category": "cereales",
-    "brand": "savana",
     "summary": "Farine de maïs finement moulue pour pâte, bouillie et pâtisseries.",
     "description": "Farine de maïs 100 % naturelle, moulue fin, sans additif. Parfaite pour l'akoumé, la bouillie et les beignets.",
     "features": [
@@ -75,7 +72,6 @@
     "sku": "AFS-HUI-001",
     "name": "Huile végétale raffinée",
     "category": "huiles",
-    "brand": "golfe-or",
     "summary": "Huile végétale raffinée pour la cuisson et la friture.",
     "description": "Huile végétale raffinée, neutre en goût, supportant les hautes températures. En bouteille pour la maison, en bidon de 5 ou 20 L pour les restaurants et revendeurs.",
     "features": [
@@ -99,7 +95,6 @@
     "sku": "AFS-HUI-002",
     "name": "Huile de palme rouge",
     "category": "huiles",
-    "brand": "terroir-togo",
     "summary": "Huile de palme rouge artisanale, pour les sauces traditionnelles.",
     "description": "Huile de palme rouge produite par des coopératives togolaises, filtrée et conditionnée proprement.",
     "features": [
@@ -122,7 +117,6 @@
     "sku": "AFS-EPI-001",
     "name": "Sucre en poudre",
     "category": "epicerie",
-    "brand": "saveurs-sahel",
     "summary": "Sucre blanc cristallisé, pour le thé, la bouillie et la pâtisserie.",
     "description": "Sucre blanc cristallisé de qualité alimentaire. Vendu au kilo ou en sac de 50 kg.",
     "features": [
@@ -144,7 +138,6 @@
     "sku": "AFS-EPI-002",
     "name": "Sel iodé fin",
     "category": "epicerie",
-    "brand": "saveurs-sahel",
     "summary": "Sel iodé fin, sachet refermable.",
     "description": "Sel de table iodé, conforme aux normes nationales d'iodation.",
     "features": [
@@ -166,7 +159,6 @@
     "sku": "AFS-EPI-003",
     "name": "Tomate concentrée double",
     "category": "epicerie",
-    "brand": "saveurs-sahel",
     "summary": "Double concentré de tomate en boîte, pour sauces et ragoûts.",
     "description": "Concentré de tomate 28-30 %, riche en goût. Boîte de 400 g ou carton de 24 boîtes.",
     "features": [
@@ -189,7 +181,6 @@
     "sku": "AFS-EPI-004",
     "name": "Cubes d'assaisonnement",
     "category": "epicerie",
-    "brand": "saveurs-sahel",
     "summary": "Bouillon en cubes pour relever sauces et soupes.",
     "description": "Cubes d'assaisonnement goût poulet, en boîte de 100 cubes ou carton pour revendeurs.",
     "features": [
@@ -211,7 +202,6 @@
     "sku": "AFS-EPI-005",
     "name": "Lait entier en poudre",
     "category": "epicerie",
-    "brand": "saveurs-sahel",
     "summary": "Lait entier en poudre, riche et onctueux.",
     "description": "Lait entier en poudre, en sachet de 400 g ou en sac de 25 kg pour boulangeries et yaourteries.",
     "features": [
@@ -233,7 +223,6 @@
     "sku": "AFS-BOI-001",
     "name": "Eau minérale naturelle",
     "category": "boissons",
-    "brand": "aqua-lome",
     "summary": "Eau minérale naturelle, faiblement minéralisée.",
     "description": "Eau minérale naturelle embouteillée, en pack de 6 × 1,5 L ou en fardeau de 12 × 0,5 L.",
     "features": [
@@ -255,7 +244,6 @@
     "sku": "AFS-BOI-002",
     "name": "Jus de bissap",
     "category": "boissons",
-    "brand": "terroir-togo",
     "summary": "Jus de fleurs d'hibiscus, peu sucré, produit localement.",
     "description": "Jus de bissap préparé à partir de fleurs d'hibiscus séchées, pasteurisé et embouteillé au Togo.",
     "features": [
@@ -278,7 +266,6 @@
     "sku": "AFS-BOI-003",
     "name": "Boisson maltée sans alcool",
     "category": "boissons",
-    "brand": "aqua-lome",
     "summary": "Boisson maltée énergisante, canette 33 cl.",
     "description": "Boisson maltée sans alcool, en canette de 33 cl ou en carton de 24.",
     "features": [
@@ -300,7 +287,6 @@
     "sku": "AFS-LOC-001",
     "name": "Gari extra blanc",
     "category": "produits-locaux",
-    "brand": "terroir-togo",
     "summary": "Semoule de manioc torréfiée, grain fin et croquant.",
     "description": "Gari extra blanc produit par des transformatrices togolaises, grain fin, bien torréfié.",
     "features": [
@@ -323,7 +309,6 @@
     "sku": "AFS-LOC-002",
     "name": "Soja grain",
     "category": "produits-locaux",
-    "brand": "terroir-togo",
     "summary": "Soja local trié, pour fromage de soja, lait et alimentation animale.",
     "description": "Soja grain issu des régions des Plateaux et Centrale, trié et nettoyé.",
     "features": [
@@ -345,7 +330,6 @@
     "sku": "AFS-LOC-003",
     "name": "Piment sec moulu",
     "category": "produits-locaux",
-    "brand": "saveurs-sahel",
     "summary": "Piment rouge séché et moulu, piquant intense.",
     "description": "Piment rouge séché au soleil et finement moulu, en pot hermétique.",
     "features": [
@@ -367,7 +351,6 @@
     "sku": "AFS-LOC-004",
     "name": "Beurre de karité brut",
     "category": "produits-locaux",
-    "brand": "terroir-togo",
     "summary": "Beurre de karité non raffiné, usage alimentaire et cosmétique.",
     "description": "Beurre de karité brut produit par des groupements de femmes de la région des Savanes.",
     "features": [
@@ -389,7 +372,6 @@
     "sku": "AFS-HYG-001",
     "name": "Savon de ménage",
     "category": "hygiene-entretien",
-    "brand": "maison-claire",
     "summary": "Savon de ménage multi-usage, lessive et vaisselle.",
     "description": "Savon de ménage en barre, efficace sur le linge et la vaisselle.",
     "features": [
@@ -411,7 +393,6 @@
     "sku": "AFS-HYG-002",
     "name": "Détergent en poudre",
     "category": "hygiene-entretien",
-    "brand": "maison-claire",
     "summary": "Lessive en poudre pour lavage à la main et en machine.",
     "description": "Détergent en poudre concentré, parfum frais. Sachet de 1 kg ou sac de 15 kg pour pressings et hôtels.",
     "features": [

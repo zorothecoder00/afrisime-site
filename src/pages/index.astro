@@ -282,7 +282,8 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
     </div>
   </section>
 
-  <!-- Marques -->
+  <!-- Marques (masquée tant qu'aucune marque n'est créée) -->
+  {brands.length > 0 && (
   <section class="section !pb-0">
     <div class="container-page">
       <p class="eyebrow text-center">{t.brandsEyebrow}</p>
@@ -300,6 +301,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
       </ul>
     </div>
   </section>
+  )}
 
   <!-- Média -->
   <section class="section">

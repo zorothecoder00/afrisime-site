@@ -71,7 +71,7 @@ const jsonLd = {
   sku: p.sku,
   description: p.summary,
   category: category.data.name,
-  brand: { '@type': 'Brand', name: brand.data.name },
+  ...(brand.data.name ? { brand: { '@type': 'Brand', name: brand.data.name } } : {}),
   image: p.images.map((i) => new URL(imageUrl(i.id), Astro.site).href),
   offers: p.variants.map((v) => ({
     '@type': 'Offer',
@@ -106,7 +106,7 @@ const devisHref = `/b2b?produit=${encodeURIComponent(p.name)}#devis`;
 
 // Attributs clés (tableau à deux colonnes, comme sur Alibaba).
 const attributes: [string, string][] = [
-  ['Marque', brand.data.name],
+  ...(brand.data.name ? [['Marque', brand.data.name] as [string, string]] : []),
   ['Référence', p.sku],
   ['Catégorie', category.data.name],
   ['Origine', p.origin === 'local' ? 'Produit local (Togo)' : 'Importé'],
@@ -120,7 +120,7 @@ for (const f of p.features) {
 ---
 
 <Layout
-  title={p.seoTitle || `${p.name} – ${brand.data.name}`}
+  title={p.seoTitle || (brand.data.name ? `${p.name} – ${brand.data.name}` : p.name)}
   description={p.seoDescription || `${p.summary} Réf. ${p.sku}. À partir de ${formatPrice(defaultVariant.price)}.`}
   imageId={p.images[0]?.id}
   jsonLd={[jsonLd, breadcrumbLd]}
@@ -218,8 +218,8 @@ for (const f of p.features) {
       </p>
       <p class="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm">
         <Icon name="check" size={16} class="text-brand-600" />
-        <a href={`/boutique?marque=${brand.id}`} class="font-extrabold text-brand-700 hover:underline">{brand.data.name}</a>
-        <span class="text-muted">· {p.origin === 'local' ? 'Produit local' : 'Importé'} · {category.data.name}</span>
+        {brand.id && <a href={`/boutique?marque=${brand.id}`} class="font-extrabold text-brand-700 hover:underline">{brand.data.name}</a>}
+        <span class="text-muted">{brand.id && '· '}{p.origin === 'local' ? 'Produit local' : 'Importé'} · {category.data.name}</span>
       </p>
       <p class="mt-3 text-[15px] text-muted">{p.summary}</p>
 

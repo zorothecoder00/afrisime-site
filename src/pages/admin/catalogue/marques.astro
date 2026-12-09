@@ -1,5 +1,6 @@
 ---
-// Catalogue › Marques : création, modification, logo (ajout, retrait), suppression (si aucun produit).
+// Catalogue › Marques : création, modification, logo (ajout, retrait), suppression.
+// Supprimer une marque la retire des produits qui l'utilisent (la marque est facultative).
 import { count, eq } from 'drizzle-orm';
 import { cardTint } from '../../../lib/tints';
 import AdminLayout from '../../../components/AdminLayout.astro';
@@ -25,12 +26,12 @@ if (Astro.request.method === 'POST') {
   const id = str(form, 'id', 80);
 
   if (action === 'delete') {
-    const [{ total }] = await db.select({ total: count() }).from(products).where(eq(products.brandId, id));
-    if (total > 0) error = `Impossible : ${total} produit(s) utilisent encore cette marque.`;
-    else {
-      await db.delete(brands).where(eq(brands.id, id));
-      await audit({ actorId: me.id, action: 'marque-supprimee', target: id, ipAddress: Astro.clientAddress });
-    }
+    const detached = await db.transaction(async (tx) => {
+      const rows = await tx.update(products).set({ brandId: null }).where(eq(products.brandId, id)).returning({ id: products.id });
+      await tx.delete(brands).where(eq(brands.id, id));
+      return rows.length;
+    });
+    await audit({ actorId: me.id, action: 'marque-supprimee', target: id, details: { produitsSansMarque: detached }, ipAddress: Astro.clientAddress });
   } else {
     const name = str(form, 'name', 80);
     const values: Record<string, unknown> = {
@@ -82,6 +83,8 @@ const list = await db
   {Astro.url.searchParams.has('ok') && <p class="alert alert-success mb-4">Enregistré.</p>}
   {error && <p class="alert alert-error mb-4" role="alert">{error}</p>}
 
+  {list.length === 0 && <p class="text-muted">Aucune marque pour l'instant. Créez vos marques avec le formulaire ci-dessous ; elles sont facultatives sur les produits.</p>}
+
   <div class="space-y-3">
     {
       list.map(({ brand: b, products: n }) => (
@@ -107,7 +110,7 @@ const list = await db
               <label class="block sm:col-span-2"><span class="label">Méta-description</span><input name="seoDescription" value={b.seoDescription ?? ''} maxlength="170" class="input !py-2" /></label>
               <div class="flex gap-2 sm:col-span-4">
                 <button name="action" value="update" class="btn btn-primary btn-sm">Enregistrer</button>
-                <button name="action" value="delete" class="btn btn-ghost btn-sm text-danger" data-confirm="Supprimer cette marque ?" formnovalidate>Supprimer</button>
+                <button name="action" value="delete" class="btn btn-ghost btn-sm text-danger" data-confirm={n > 0 ? `Supprimer cette marque ? Les ${n} produit(s) qui l'utilisent n'auront plus de marque.` : 'Supprimer cette marque ?'} formnovalidate>Supprimer</button>
               </div>
             </fieldset>
           </form>
