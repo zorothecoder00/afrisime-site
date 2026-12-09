@@ -4,6 +4,7 @@
 import { eq } from 'drizzle-orm';
 import { settings } from '../db/schema';
 import { cached, invalidate } from './cache';
+import { showcaseSource } from './content';
 import { db } from './db';
 
 export const PROJECT_KINDS = { programme: 'Programme', projet: 'Projet' } as const;
@@ -27,9 +28,22 @@ export type Project = {
   period: string;
   /** Image (médiathèque) ; vide : pas d'image. */
   imageId: string;
+  /** Galerie de photos (médiathèque), dans l'ordre d'affichage. */
+  gallery: string[];
+  /** Vidéos : fichier envoyé (médiathèque) ou lien YouTube / Vimeo / MP4. */
+  videos: ProjectVideo[];
+  /** Actions menées ou prévues (date libre, titre, description), dans l'ordre d'affichage. */
+  actions: ProjectAction[];
   position: number;
   published: boolean;
 };
+
+export type ProjectVideo = { title: string; mediaId: string; url: string };
+export type ProjectAction = { date: string; title: string; text: string };
+
+export const MAX_GALLERY = 24;
+export const MAX_VIDEOS = 8;
+export const MAX_ACTIONS = 30;
 
 export type ProjectInput = Omit<Project, 'id'>;
 
@@ -44,7 +58,12 @@ function isProject(value: unknown): value is Project {
 export function listProjects(): Promise<Project[]> {
   return cached('projects', 60_000, async () => {
     const [row] = await db.select().from(settings).where(eq(settings.key, KEY));
-    const projects = Array.isArray(row?.value) ? (row.value as unknown[]).filter(isProject) : [];
+    const projects = (Array.isArray(row?.value) ? (row.value as unknown[]).filter(isProject) : []).map((p) => ({
+      ...p,
+      gallery: Array.isArray(p.gallery) ? p.gallery : [],
+      videos: Array.isArray(p.videos) ? p.videos : [],
+      actions: Array.isArray(p.actions) ? p.actions : [],
+    }));
     return projects.sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
   });
 }
@@ -91,6 +110,23 @@ export function parseProjectFields(input: Record<string, unknown>): { values: Pa
   if ('place' in input) values.place = text(input.place, 100);
   if ('period' in input) values.period = text(input.period, 60);
   if ('imageId' in input) values.imageId = text(input.imageId, 80);
+  if ('gallery' in input) {
+    if (!Array.isArray(input.gallery)) return { values, error: 'gallery : liste d’identifiants d’images attendue.' };
+    values.gallery = input.gallery.map((id) => text(id, 80)).filter(Boolean).slice(0, MAX_GALLERY);
+  }
+  if ('videos' in input) {
+    if (!Array.isArray(input.videos)) return { values, error: 'videos : liste attendue.' };
+    const videos = input.videos.slice(0, MAX_VIDEOS).map((v: Record<string, unknown>) => ({ title: text(v?.title, 120), mediaId: text(v?.mediaId, 80), url: text(v?.url, 500) }));
+    if (videos.some((v) => !v.mediaId && !showcaseSource(v))) return { values, error: 'Une vidéo n’est ni un fichier envoyé ni un lien YouTube, Vimeo ou MP4.' };
+    values.videos = videos;
+  }
+  if ('actions' in input) {
+    if (!Array.isArray(input.actions)) return { values, error: 'actions : liste attendue.' };
+    values.actions = input.actions
+      .slice(0, MAX_ACTIONS)
+      .map((a: Record<string, unknown>) => ({ date: text(a?.date, 60), title: text(a?.title, 140), text: text(a?.text, 2000) }))
+      .filter((a) => a.title);
+  }
   if ('position' in input) {
     const n = Number(input.position);
     values.position = Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
@@ -108,6 +144,9 @@ const DEFAULTS: ProjectInput = {
   place: '',
   period: '',
   imageId: '',
+  gallery: [],
+  videos: [],
+  actions: [],
   position: 0,
   published: true,
 };
@@ -135,4 +174,9 @@ export async function deleteProject(id: string, actorId: string): Promise<boolea
   if (!projects.some((p) => p.id === id)) return false;
   await saveProjects(projects.filter((p) => p.id !== id), actorId);
   return true;
+}
+
+/** Nombre d'usages d'un média par les programmes et projets (image, galerie, vidéo) : il ne peut alors pas être supprimé. */
+export async function projectMediaUsage(mediaId: string) {
+  return (await listProjects()).filter((p) => p.imageId === mediaId || p.gallery.includes(mediaId) || p.videos.some((v) => v.mediaId === mediaId)).length;
 }

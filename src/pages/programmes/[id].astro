@@ -1,11 +1,14 @@
 ---
-// Détail d'un programme ou d'un projet (lien « Voir plus » de la page Programmes & Projets).
+// Détail d'un programme ou d'un projet (lien « Voir plus » de la page Programmes & Projets) :
+// image principale à gauche et texte à droite, puis actions menées, galerie de photos et vidéos.
 import Layout from '../../layouts/Layout.astro';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
+import { showcaseSource } from '../../lib/content';
 import { imageUrl } from '../../lib/media';
 import { getPageTexts } from '../../lib/page-texts';
 import { getProject, PROJECT_KINDS } from '../../lib/projects';
 import { plainText, renderRichText } from '../../lib/markdown';
+import { cardTint } from '../../lib/tints';
 
 const [project, t] = await Promise.all([getProject(Astro.params.id ?? ''), getPageTexts('programmes')]);
 if (!project || !project.published) return new Response(null, { status: 404, statusText: 'Not Found' });
@@ -14,24 +17,114 @@ const statusLabel = { 'a-venir': t.statusUpcoming, 'en-cours': t.statusOngoing, 
 const statusBadge = { 'a-venir': 'badge-nouveau', 'en-cours': 'badge-populaire', termine: 'badge-sur-commande' } as const;
 const section = project.kind === 'programme' ? 'programmes' : 'projets';
 const description = project.summary || plainText(project.text, 160);
+const videos = project.videos.map((v) => ({ ...v, source: showcaseSource(v) })).filter((v) => v.source);
 ---
 
-<Layout title={project.title} description={description} imageId={project.imageId || undefined}>
-  <article class="container-page max-w-3xl py-10">
+<Layout title={project.title} description={description} imageId={project.imageId || project.gallery[0] || undefined}>
+  <article class="container-page py-10">
     <Breadcrumbs items={[{ label: 'Programmes & Projets', href: '/programmes' }, { label: project.title }]} />
-    <p class="mt-8 flex flex-wrap items-center gap-2 text-sm text-muted">
-      <span class="badge badge-nouveau">{PROJECT_KINDS[project.kind]}</span>
-      <span class:list={['badge', statusBadge[project.status]]}>{statusLabel[project.status]}</span>
-      {[project.place, project.period].filter(Boolean).join(' · ')}
-    </p>
-    <h1 class="mt-4 text-3xl sm:text-5xl">{project.title}</h1>
-    {project.summary && <p class="mt-4 text-xl text-muted">{project.summary}</p>}
-    {project.imageId && <img src={imageUrl(project.imageId)} alt="" class="mt-8 aspect-[16/9] w-full rounded-2xl object-cover" />}
+
+    <!-- Image à gauche, texte à droite (l'un sous l'autre sur téléphone) -->
+    <div class:list={['mt-8 grid gap-8 lg:gap-12', project.imageId && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start']}>
+      {
+        project.imageId && (
+          <figure class="lg:sticky lg:top-28">
+            <img src={imageUrl(project.imageId)} alt="" class="aspect-[4/3] w-full rounded-2xl bg-canvas object-cover shadow-sm" />
+          </figure>
+        )
+      }
+      <div class:list={['min-w-0', !project.imageId && 'max-w-3xl']}>
+        <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span class="badge badge-nouveau">{PROJECT_KINDS[project.kind]}</span>
+          <span class:list={['badge', statusBadge[project.status]]}>{statusLabel[project.status]}</span>
+          {[project.place, project.period].filter(Boolean).join(' · ')}
+        </p>
+        <h1 class="mt-4 break-words text-3xl sm:text-4xl">{project.title}</h1>
+        {project.summary && <p class="mt-4 break-words text-lg text-muted sm:text-xl">{project.summary}</p>}
+        {project.text && <div class="prose-afs rich-text mt-6 break-words" set:html={renderRichText(project.text)} />}
+      </div>
+    </div>
+
+    <!-- Actions menées : frise -->
     {
-      project.text && (
-        <div class="prose-afs rich-text mt-8" set:html={renderRichText(project.text)} />
+      project.actions.length > 0 && (
+        <section class="mt-14" aria-labelledby="titre-actions">
+          <h2 id="titre-actions" class="text-2xl">Actions menées</h2>
+          <ol class="mt-6 space-y-6 border-l-2 border-brand-200 pl-6">
+            {project.actions.map((a) => (
+              <li class="relative">
+                <span class="absolute -left-[33px] top-1.5 size-4 rounded-full border-4 border-white bg-brand-600 shadow" aria-hidden="true" />
+                {a.date && <p class="text-sm font-bold uppercase tracking-wide text-accent-600">{a.date}</p>}
+                <h3 class="mt-0.5 text-lg">{a.title}</h3>
+                {a.text && <div class="rich-text mt-1 text-muted" set:html={renderRichText(a.text)} />}
+              </li>
+            ))}
+          </ol>
+        </section>
       )
     }
-    <a href={`/programmes#${section}`} class="mt-10 inline-block font-bold text-brand-700 hover:underline">← Tous les programmes et projets</a>
+
+    <!-- Galerie de photos (agrandissement au clic) -->
+    {
+      project.gallery.length > 0 && (
+        <section class="mt-14" aria-labelledby="titre-galerie">
+          <h2 id="titre-galerie" class="text-2xl">En images</h2>
+          <ul class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {project.gallery.map((id, i) => (
+              <li>
+                <button type="button" class="block w-full overflow-hidden rounded-xl bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500" data-zoom-src={imageUrl(id)} aria-label={`Agrandir la photo ${i + 1}`}>
+                  <img src={imageUrl(id, 'mini')} alt="" loading="lazy" class="aspect-[4/3] w-full object-cover transition duration-300 hover:scale-105" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <dialog class="max-h-[90vh] max-w-[95vw] rounded-2xl bg-transparent p-0 backdrop:bg-black/80" data-zoom-dialog>
+            <form method="dialog" class="absolute right-2 top-2">
+              <button class="grid size-10 place-items-center rounded-full bg-white/90 text-xl font-bold text-ink" aria-label="Fermer">×</button>
+            </form>
+            <img src="" alt="" class="max-h-[90vh] max-w-[95vw] rounded-2xl object-contain" data-zoom-image />
+          </dialog>
+        </section>
+      )
+    }
+
+    <!-- Vidéos -->
+    {
+      videos.length > 0 && (
+        <section class="mt-14" aria-labelledby="titre-videos">
+          <h2 id="titre-videos" class="text-2xl">Vidéos</h2>
+          <div class="mt-6 grid gap-6 md:grid-cols-2">
+            {videos.map((v, i) => (
+              <figure class:list={['card overflow-hidden', cardTint(i)]}>
+                <div class="aspect-video bg-black">
+                  {v.source!.kind === 'file' ? (
+                    <video src={v.source!.src} controls preload="metadata" class="size-full" />
+                  ) : (
+                    <iframe src={v.source!.src} title={v.title || project.title} class="size-full" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen />
+                  )}
+                </div>
+                {v.title && <figcaption class="p-4 font-semibold">{v.title}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    <a href={`/programmes#${section}`} class="mt-14 inline-block font-bold text-brand-700 hover:underline">← Tous les programmes et projets</a>
   </article>
 </Layout>
+
+<script>
+  // Galerie : une photo s'ouvre en grand (Échap ou clic à côté pour fermer).
+  const dialog = document.querySelector<HTMLDialogElement>('[data-zoom-dialog]');
+  const zoom = dialog?.querySelector<HTMLImageElement>('[data-zoom-image]');
+  document.querySelectorAll<HTMLButtonElement>('[data-zoom-src]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (!dialog || !zoom) return;
+      zoom.src = b.dataset.zoomSrc!;
+      dialog.showModal();
+    }),
+  );
+  dialog?.addEventListener('click', (e) => e.target === dialog && dialog.close());
+</script>

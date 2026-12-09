@@ -1,12 +1,13 @@
 ---
-// Programmes et projets de la page publique Programmes & Projets : ajout, modification,
-// publication, suppression. Mêmes opérations en JSON : /api/admin/programmes.
+// Programmes et projets de la page publique Programmes & Projets : liste et création.
+// Chaque fiche (informations, galerie, vidéos, actions) se modifie sur /admin/programmes/<id>.
+// Mêmes opérations en JSON : /api/admin/programmes.
 import AdminLayout from '../../components/AdminLayout.astro';
 import ProjectFields from '../../components/admin/ProjectFields.astro';
 import { cardTint } from '../../lib/tints';
 import { bool, deny, str } from '../../lib/admin';
 import { audit } from '../../lib/audit';
-import { storeUpload, UploadError } from '../../lib/media';
+import { imageUrl, storeUpload, UploadError } from '../../lib/media';
 import {
   createProject,
   deleteProject,
@@ -54,7 +55,8 @@ if (Astro.request.method === 'POST') {
   }
   if (!error) {
     await audit({ actorId: me.id, action: `programme-${action}`, target: id || undefined, ipAddress: Astro.clientAddress });
-    return Astro.redirect('/admin/programmes?ok=1', 303);
+    // Après une création : la fiche, pour ajouter photos, vidéos et actions.
+    return Astro.redirect(action === 'create' ? `/admin/programmes/${id}?ok=1` : '/admin/programmes?ok=1', 303);
   }
 }
 
@@ -73,21 +75,20 @@ const projects = await listProjects();
     {projects.length === 0 && <p class:list={['card p-4 text-muted', cardTint(0)]}>Aucun programme ni projet pour le moment.</p>}
     {
       projects.map((p) => (
-        <details class:list={['card p-4', cardTint(1)]}>
-          <summary class="cursor-pointer font-semibold">
-            {p.position}. {p.title}{' '}
-            <span class="font-normal text-muted">· {[PROJECT_KINDS[p.kind], PROJECT_STATUSES[p.status], p.place, p.period].filter(Boolean).join(' · ')}</span>
-            {!p.published && <span class="badge badge-rupture ml-2">Masqué</span>}
-          </summary>
-          <form method="post" enctype="multipart/form-data" class="mt-3 grid gap-3 sm:grid-cols-4">
-            <input type="hidden" name="id" value={p.id} />
-            <ProjectFields p={p} />
-            <div class="flex items-end gap-2 sm:col-span-3">
-              <button name="action" value="update" class="btn btn-primary btn-sm">Enregistrer</button>
-              <button name="action" value="delete" formnovalidate class="btn btn-ghost btn-sm text-danger" data-confirm="Supprimer ce programme ou projet ?">Supprimer</button>
-            </div>
-          </form>
-        </details>
+        <a href={`/admin/programmes/${p.id}`} class:list={['card flex flex-wrap items-center gap-3 p-4 hover:!border-brand-600', cardTint(1)]}>
+          {p.imageId ? <img src={imageUrl(p.imageId, 'mini')} alt="" class="h-12 w-16 rounded-lg object-cover" /> : <span class="grid h-12 w-16 place-items-center rounded-lg bg-canvas text-xs text-muted">image</span>}
+          <span class="min-w-0 flex-1">
+            <span class="block font-semibold">
+              {p.position}. {p.title}
+              {!p.published && <span class="badge badge-rupture ml-2">Masqué</span>}
+            </span>
+            <span class="block text-sm text-muted">
+              {[PROJECT_KINDS[p.kind], PROJECT_STATUSES[p.status], p.place, p.period].filter(Boolean).join(' · ')}
+              {' · '}{p.gallery.length} photo{p.gallery.length > 1 ? 's' : ''} · {p.videos.length} vidéo{p.videos.length > 1 ? 's' : ''} · {p.actions.length} action{p.actions.length > 1 ? 's' : ''}
+            </span>
+          </span>
+          <span class="btn btn-secondary btn-sm">Modifier</span>
+        </a>
       ))
     }
   </div>

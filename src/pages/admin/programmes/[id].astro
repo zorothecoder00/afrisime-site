@@ -1,0 +1,197 @@
+---
+// Fiche d'un programme ou d'un projet : informations, image principale, galerie de photos,
+// vidéos (fichier ou lien) et actions menées. Affichés sur /programmes/<id>.
+import AdminLayout from '../../../components/AdminLayout.astro';
+import ProjectFields from '../../../components/admin/ProjectFields.astro';
+import { bool, deny, rows, str } from '../../../lib/admin';
+import { audit } from '../../../lib/audit';
+import { showcaseSource } from '../../../lib/content';
+import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl } from '../../../lib/media';
+import { deleteProject, getProject, MAX_ACTIONS, MAX_GALLERY, MAX_VIDEOS, parseProjectFields, updateProject, type ProjectAction, type ProjectVideo } from '../../../lib/projects';
+import { cardTint } from '../../../lib/tints';
+
+const me = Astro.locals.user!;
+const denied = deny(me, { content: ['update'] });
+if (denied) return denied;
+
+const id = Astro.params.id ?? '';
+const project = await getProject(id);
+if (!project) return Astro.redirect('/admin/programmes', 303);
+const errors: string[] = [];
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (str(form, 'action') === 'delete') {
+    await deleteProject(id, me.id);
+    await audit({ actorId: me.id, action: 'programme-delete', target: id, ipAddress: Astro.clientAddress });
+    return Astro.redirect('/admin/programmes?ok=1', 303);
+  }
+
+  // Informations
+  const fields = ['kind', 'title', 'summary', 'text', 'status', 'place', 'period', 'position'];
+  const parsed = parseProjectFields({ ...Object.fromEntries(fields.map((f) => [f, str(form, f, 4000)])), published: bool(form, 'published') });
+  if (parsed.error) errors.push(parsed.error);
+  const values = parsed.values;
+  const title = values.title ?? project.title;
+
+  // Image principale
+  values.imageId = bool(form, 'removeImage') ? '' : project.imageId;
+  const image = form.get('image');
+  if (image && typeof image !== 'string' && image.size > 0) {
+    try {
+      values.imageId = (await storeUpload(image, { uploadedBy: me.id, alt: title })).id;
+    } catch (err) {
+      errors.push(err instanceof UploadError ? err.message : "L'image principale n'a pas pu être enregistrée.");
+    }
+  }
+
+  // Galerie : photos gardées (dans l'ordre choisi) puis photos ajoutées
+  const gallery = rows(form, 'gallery')
+    .filter((r) => r.id && r.remove !== 'on' && project.gallery.includes(r.id))
+    .map((r, i) => ({ id: r.id, position: Number(r.position) || i + 1 }))
+    .sort((a, b) => a.position - b.position)
+    .map((g) => g.id);
+  for (const file of form.getAll('galleryNew')) {
+    if (typeof file === 'string' || file.size === 0) continue;
+    if (gallery.length >= MAX_GALLERY) {
+      errors.push(`Galerie limitée à ${MAX_GALLERY} photos.`);
+      break;
+    }
+    try {
+      gallery.push((await storeUpload(file, { uploadedBy: me.id, alt: title })).id);
+    } catch (err) {
+      errors.push(err instanceof UploadError ? err.message : `« ${file.name} » n'a pas pu être enregistrée.`);
+    }
+  }
+
+  // Vidéos : gardées puis nouvelle (fichier ou lien)
+  const videos: ProjectVideo[] = rows(form, 'videos')
+    .filter((r) => r.remove !== 'on' && (r.mediaId || r.url))
+    .map((r) => ({ title: (r.title ?? '').slice(0, 120), mediaId: r.mediaId ?? '', url: (r.url ?? '').slice(0, 500) }));
+  const newVideo = form.get('videoFile');
+  const newUrl = str(form, 'videoUrl', 500);
+  const newTitle = str(form, 'videoTitle', 120);
+  if (newVideo && typeof newVideo !== 'string' && newVideo.size > 0) {
+    try {
+      videos.push({ title: newTitle, mediaId: await storeVideo(newVideo, me.id), url: '' });
+    } catch (err) {
+      errors.push(err instanceof UploadError ? err.message : "La vidéo n'a pas pu être enregistrée.");
+    }
+  } else if (newUrl) {
+    if (!showcaseSource({ mediaId: '', url: newUrl })) errors.push('Lien vidéo non reconnu : collez un lien YouTube, Vimeo, ou l’adresse https d’un fichier MP4 / WebM.');
+    else videos.push({ title: newTitle, mediaId: '', url: newUrl });
+  }
+  if (videos.length > MAX_VIDEOS) errors.push(`${MAX_VIDEOS} vidéos maximum.`);
+
+  // Actions menées
+  const actions: ProjectAction[] = rows(form, 'actions')
+    .map((r) => ({ date: (r.date ?? '').slice(0, 60), title: (r.title ?? '').slice(0, 140), text: (r.text ?? '').slice(0, 2000) }))
+    .filter((a) => a.title || a.text || a.date);
+  if (actions.some((a) => !a.title)) errors.push('Chaque action doit avoir un titre.');
+  if (actions.length > MAX_ACTIONS) errors.push(`${MAX_ACTIONS} actions maximum.`);
+
+  if (!errors.length) {
+    const media = parseProjectFields({ gallery, videos, actions });
+    if (media.error) errors.push(media.error);
+    else {
+      await updateProject(id, { ...values, ...media.values }, me.id);
+      await audit({ actorId: me.id, action: 'programme-update', target: id, ipAddress: Astro.clientAddress });
+      return Astro.redirect(`/admin/programmes/${id}?ok=1`, 303);
+    }
+  }
+}
+
+const p = (await getProject(id))!;
+const actionRows = [...p.actions, { date: '', title: '', text: '' }];
+---
+
+<AdminLayout title={p.title} back={{ label: 'Programmes & projets', href: '/admin/programmes' }}>
+  {Astro.url.searchParams.has('ok') && <p class="alert alert-success mb-4">Enregistré. Visible sur le site d'ici une minute.</p>}
+  {errors.length > 0 && <div class="alert alert-error mb-4" role="alert"><ul class="list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul></div>}
+  <p class="hint mb-4">
+    Page publique : <a href={`/programmes/${p.id}`} target="_blank" class="font-semibold underline">/programmes/{p.id.slice(0, 8)}… ↗</a>
+    {!p.published && ' (masquée tant que « Publié » n’est pas coché)'}
+  </p>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-6">
+    <section class:list={['card grid gap-3 p-5 sm:grid-cols-4', cardTint(0)]}>
+      <h2 class="text-lg sm:col-span-4">Informations et image principale</h2>
+      <ProjectFields p={p} />
+    </section>
+
+    <section class:list={['card p-5', cardTint(1)]}>
+      <h2 class="text-lg">Galerie de photos</h2>
+      <p class="hint">Affichée sur la page du programme, dans l'ordre indiqué. {MAX_GALLERY} photos maximum ; JPG, PNG ou WebP.</p>
+      {
+        p.gallery.length > 0 && (
+          <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {p.gallery.map((imageId, i) => (
+              <li class="rounded-xl border border-line bg-white p-2">
+                <img src={imageUrl(imageId, 'mini')} alt="" class="aspect-[4/3] w-full rounded-lg object-cover" />
+                <input type="hidden" name={`gallery[${i}][id]`} value={imageId} />
+                <div class="mt-2 flex items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-1">Ordre <input name={`gallery[${i}][position]`} value={i + 1} inputmode="numeric" class="input !w-12 !px-1.5 !py-1 text-center" /></label>
+                  <label class="flex items-center gap-1 text-danger"><input type="checkbox" name={`gallery[${i}][remove]`} />Retirer</label>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <label class="mt-3 block max-w-xl"><span class="label">Ajouter des photos</span><input type="file" name="galleryNew" accept="image/jpeg,image/png,image/webp" multiple class="input" /></label>
+    </section>
+
+    <section class:list={['card p-5', cardTint(2)]}>
+      <h2 class="text-lg">Vidéos</h2>
+      <p class="hint">Fichier MP4 ou WebM (4 Mo maximum), ou lien YouTube / Vimeo. {MAX_VIDEOS} vidéos maximum.</p>
+      {
+        p.videos.length > 0 && (
+          <ul class="mt-3 space-y-2">
+            {p.videos.map((v, i) => (
+              <li class="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-[1fr_2fr_auto] sm:items-center">
+                <input type="hidden" name={`videos[${i}][mediaId]`} value={v.mediaId} />
+                <input type="hidden" name={`videos[${i}][url]`} value={v.url} />
+                <span class="truncate text-sm text-muted">{v.mediaId ? <a href={videoUrl(v.mediaId)} target="_blank" class="underline">Fichier envoyé ↗</a> : <a href={v.url} target="_blank" rel="noopener" class="underline">{v.url}</a>}</span>
+                <input name={`videos[${i}][title]`} value={v.title} maxlength="120" class="input !py-2" placeholder="Titre (facultatif)" aria-label="Titre de la vidéo" />
+                <label class="flex items-center gap-2 text-sm text-danger"><input type="checkbox" name={`videos[${i}][remove]`} />Retirer</label>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <label class="block"><span class="label">Titre de la nouvelle vidéo</span><input name="videoTitle" maxlength="120" class="input !py-2" /></label>
+        <label class="block"><span class="label">Fichier</span><input type="file" name="videoFile" accept="video/mp4,video/webm" class="input" /></label>
+        <label class="block"><span class="label">ou lien</span><input name="videoUrl" maxlength="500" class="input !py-2" placeholder="https://www.youtube.com/watch?v=…" /></label>
+      </div>
+    </section>
+
+    <section class:list={['card p-5', cardTint(3)]}>
+      <h2 class="text-lg">Actions menées</h2>
+      <p class="hint">Étapes, réalisations ou actions prévues, affichées dans l'ordre sous forme de frise. Date en texte libre (ex. « Mars 2026 »).</p>
+      <div class="mt-3 space-y-3" data-rows="actions">
+        {
+          actionRows.map((a, i) => (
+            <div class="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-[10rem_1fr_auto]" data-row>
+              <input name={`actions[${i}][date]`} value={a.date} maxlength="60" class="input !py-2" placeholder="Date" aria-label="Date de l'action" />
+              <input name={`actions[${i}][title]`} value={a.title} maxlength="140" class="input !py-2" placeholder="Titre de l'action" aria-label="Titre de l'action" />
+              <button type="button" class="btn btn-ghost btn-sm text-danger" data-remove-row aria-label="Retirer cette action">✕</button>
+              <textarea name={`actions[${i}][text]`} rows="2" maxlength="2000" class="input sm:col-span-3" placeholder="Description (facultatif)" aria-label="Description de l'action">{a.text}</textarea>
+            </div>
+          ))
+        }
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm mt-3" data-add-row="actions">+ Ajouter une action</button>
+    </section>
+
+    <div class="flex flex-wrap gap-2">
+      <button name="action" value="update" class="btn btn-primary">Enregistrer</button>
+      <button name="action" value="delete" formnovalidate class="btn btn-ghost text-danger" data-confirm="Supprimer ce programme ou projet ? Ses photos et vidéos restent dans Médias.">Supprimer</button>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  import { initAdminForms } from '../../../scripts/admin';
+  initAdminForms();
+</script>
