@@ -100,11 +100,12 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
     need: need || 'Inscription newsletter',
     details,
     consent,
+    country: locals.country,
     createdAt: new Date().toISOString(),
   };
 
   try {
-    await db.insert(leads).values({ ...lead, attachments, createdAt: new Date(lead.createdAt), userId: locals.user?.id ?? null, country: locals.country });
+    await db.insert(leads).values({ ...lead, attachments, createdAt: new Date(lead.createdAt), userId: locals.user?.id ?? null });
   } catch (err) {
     console.error(err);
     return json({ error: "Votre demande n'a pas pu être transmise. Réessayez ou appelez-nous." }, 500);

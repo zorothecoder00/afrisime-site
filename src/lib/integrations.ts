@@ -20,6 +20,8 @@ export type Lead = {
   need: string;
   details: Record<string, string>;
   consent: boolean;
+  /** Pays du visiteur (TG, BJ, GH). */
+  country?: string;
   createdAt: string;
 };
 
@@ -66,7 +68,24 @@ export function erpConfigured() {
   return !!ERP_API_URL;
 }
 
+/**
+ * CRM AfriFlow (crm-afrisime) : CRM_API_URL est l'adresse complète du webhook de l'intégration
+ * créée dans AfriFlow (Administration › Intégrations : https://…/api/webhooks/<id>) et
+ * CRM_API_TOKEN sa clé. Chaque demande y devient contact, organisation, opportunité et interaction ;
+ * l'identifiant du lead (x-event-id) évite les doublons lors des renvois.
+ * Autre CRM : POST <CRM_API_URL>/leads avec Authorization: Bearer <CRM_API_TOKEN>.
+ */
 export async function sendLeadToCrm(lead: Lead) {
+  if (CRM_API_URL && /\/api\/webhooks\/[^/]+\/?$/.test(new URL(CRM_API_URL).pathname)) {
+    const res = await fetch(CRM_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': CRM_API_TOKEN ?? '', 'x-event-type': 'site.lead.created', 'x-event-id': lead.id },
+      body: JSON.stringify(lead),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`[integration:crm] HTTP ${res.status}`);
+    return true;
+  }
   return post(CRM_API_URL, CRM_API_TOKEN, '/leads', lead, 'crm');
 }
 

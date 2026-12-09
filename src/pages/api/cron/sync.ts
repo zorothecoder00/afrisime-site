@@ -57,6 +57,7 @@ export const GET: APIRoute = async ({ request }) => {
       need: row.need,
       details: row.details,
       consent: row.consent,
+      country: row.country,
       createdAt: row.createdAt.toISOString(),
     };
     try {
