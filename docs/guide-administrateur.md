@@ -19,7 +19,7 @@ Ce guide sert de support de formation pour l'équipe qui gère le site. Il est a
 | Éditeur | Contenus (brouillons à faire valider) |
 | Analyste | Lecture seule, Rapports |
 
-Chaque membre de l'équipe peut être rattaché à un ou plusieurs pays (Togo, Bénin, Ghana) : il ne voit alors que les commandes, leads, clients et chiffres de ces pays. En haut du back-office, « Pays : … » indique les pays affichés (sélecteur pour qui en a plusieurs). Détails : 5. Gérer le catalogue › Pays.
+Chaque membre de l'équipe peut être rattaché à un ou plusieurs des 54 pays d'Afrique : il ne voit alors que les commandes, leads, clients et chiffres de ces pays. En haut du back-office, « Pays : … » indique les pays affichés (sélecteur pour qui en a plusieurs). Détails : 5. Gérer le catalogue › Pays.
 
 Toutes les actions sensibles (connexion, changement de statut, publication, suppression, export…) sont enregistrées dans le **Journal**.
 
@@ -55,7 +55,7 @@ AfriGes est le logiciel de gestion de l'entreprise (stocks, dépôts, ventes, li
 - **Articles** : chaque article est rattaché au produit AfriGes grâce à la **Réf. AfriGes** de son format (voir 5). Sans référence, il arrive en ligne « hors catalogue » : il faut l'associer à un produit dans AfriGes avant de valider la commande.
 - **Gros** : la quantité arrive en pièces (un carton de 24 compte pour 24 pièces), au prix du palier atteint (voir 5).
 - **Prix** : ceux payés par le client sur le site ; la remise d'un code promo est répartie sur les articles ; les frais de livraison figurent dans les notes du bon.
-- **Bénin et Ghana** : AfriGes ne gère que le Togo. Ces commandes ne sont pas transmises et se traitent entièrement sur le site (statuts à changer dans la fiche commande).
+- **Autres pays que le Togo** (Bénin, Ghana et les 51 autres pays d'Afrique) : AfriGes ne gère que le Togo. Ces commandes ne sont pas transmises et se traitent entièrement sur le site (statuts à changer dans la fiche commande).
 - **Commandes anciennes** : seules les commandes passées depuis la mise en service de la liaison partent automatiquement. Une commande plus ancienne peut être envoyée avec « Envoyer à AfriGes » sur sa fiche.
 - Une commande envoyée deux fois n'est jamais créée deux fois dans AfriGes.
 
@@ -100,7 +100,7 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
    Côté client : en mode Gros, la fiche produit propose « Acheter en : » (pièce, carton…) si le format a plusieurs unités, affiche « prix de gros, par carton » (ou par pièce, par sac…) et la grille des paliers ; le palier atteint par la quantité choisie est mis en avant et le prix suit la quantité. Les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un format sans palier affiche « Ce format n'est pas vendu en gros ».
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
    **Vidéos** (bloc sous les photos) : présentation, démonstration, recette… Envoyez un fichier MP4 ou WebM (4 Mo maximum) ou collez un lien YouTube ou Vimeo, avec un titre facultatif ; 6 vidéos maximum. Elles s'affichent sur la fiche du produit, dans la boutique (rubrique « Vidéos », sous la description). « Retirer » enlève une vidéo de la fiche.
-4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (Togo, Bénin, Ghana : au moins un).
+4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (au moins un : Togo, Bénin, Ghana, ou l'un des 51 autres pays d'Afrique de la rubrique « Autres pays d'Afrique »).
 5. **SEO** : titre et description pour Google (facultatif).
 
 **En boutique**, chaque carte liste jusqu'à 3 formats séparés par « · » (au-delà : « … »). Une **bande du panier** reste fixée en bas de l'écran (boutique et fiches produit) : nombre d'articles, total, « Voir le panier » et « Commander ».
@@ -162,9 +162,13 @@ Le catalogue AfriSime couvre les **54 pays d'Afrique** (produits locaux, spécia
 
 - **Pays de vente** : les pays du catalogue où le produit est disponible sont aussi ceux où la boutique le vend. Un produit du Kenya est ainsi proposé aux visiteurs du Kenya, au prix du Togo en FCFA. Pour le vendre ailleurs (par exemple au Togo), cochez le pays dans sa fiche.
 - **Catalogue › Produits** : filtre **Pays** (54 pays par région) et nombre de pays de chaque produit ; 50 produits par page.
-- Les produits repris du catalogue PDF sont **masqués** et **« Sur commande »**, avec un seul format (« 1 kg », « Bouteille 1 L », « Sachet 250 g »…) et un **prix estimé** en FCFA (prix courants à Lomé). Ces prix sont **indicatifs** : vérifiez-les et corrigez-les avant de rendre un produit visible. Pour en vendre un : contrôlez ses formats et ses prix (ou sa Réf. AfriGes), cochez ses pays de vente, choisissez le statut, puis cochez « Visible sur le site ».
-- **Photos** : chaque produit a reçu, quand elle existait, une photo libre de droits trouvée sur **Wikimedia Commons**. Elles ont été choisies automatiquement : remplacez celles qui ne montrent pas le bon produit (retirez-la dans la fiche et envoyez la vôtre). Leur **auteur et leur licence** s'affichent sous la photo, sur la fiche du produit (« Crédit photo »), comme l'exigent ces licences : ne les retirez pas tant que la photo est utilisée. Une photo envoyée par l'équipe n'a pas de crédit. Leurs caractéristiques reprennent le catalogue : conditionnements courants, usage ou principaux pays fournisseurs, et « Spécialité de » pour les spécialités nationales.
-- Ouvrir un nouveau pays à la vente (monnaie, livraison, paiement) est un chantier technique à part.
+- Les produits repris du catalogue PDF sont **masqués** et **« Sur commande »**, avec un seul format (« 1 kg », « Bouteille 1 L », « Sachet 250 g »…) et un **prix estimé** en FCFA (prix courants à Lomé). Ces prix sont **indicatifs** : vérifiez-les et corrigez-les avant de rendre un produit visible. Pour en vendre un : contrôlez ses formats et ses prix (ou sa Réf. AfriGes), cochez ses pays de vente, choisissez le statut, puis cochez « Visible sur le site ». Leurs caractéristiques reprennent le catalogue : conditionnements courants, usage ou principaux pays fournisseurs, et « Spécialité de » pour les spécialités nationales.
+- **Photos** : chaque produit a reçu, quand elle existait, une photo libre de droits trouvée sur **Wikimedia Commons**. Elles ont été choisies automatiquement : remplacez celles qui ne montrent pas le bon produit (retirez-la dans la fiche et envoyez la vôtre). Leur **auteur et leur licence** s'affichent sous la photo, sur la fiche du produit (« Crédit photo »), comme l'exigent ces licences : ne les retirez pas tant que la photo est utilisée. Une photo envoyée par l'équipe n'a pas de crédit.
+- **Ce qui reste à faire pour les 51 nouveaux pays** :
+  - leur **monnaie** (naira, shilling, dirham…) : d'ici là, prix, frais et codes promo y sont en FCFA, au prix du Togo ;
+  - leurs **zones de livraison** et **moyens de paiement** : Paramètres › Livraison et paiement › « Autre pays » ;
+  - le **paiement en ligne** : FedaPay ne couvre que le Togo et le Bénin ; ailleurs, l'équipe confirme frais et paiement après la commande.
+- **Commandes des nouveaux pays** : elles ne vont pas dans AfriGes (seul le Togo y est transmis) ; elles se traitent sur le site, comme celles du Bénin et du Ghana.
 
 ### Correspondance AfriGes (relier les produits en lot)
 
