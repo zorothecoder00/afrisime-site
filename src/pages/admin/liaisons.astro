@@ -1,0 +1,203 @@
+---
+// Liaisons AfriGes & CRM : suivi croisé de la boutique en ligne (site → AfriGes) et des demandes
+// (site → CRM AfriFlow). Chiffres du site, puis d'AfriGes et du CRM (lecture seule, src/lib/liaisons.ts).
+import { and, count, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
+import AdminLayout from '../../components/AdminLayout.astro';
+import { auditLog, leads, orders, products } from '../../db/schema';
+import { deny } from '../../lib/admin';
+import { adminScope } from '../../lib/admin-scope';
+import { db } from '../../lib/db';
+import { formatPrice } from '../../lib/format';
+import { AFRIGES_STATUTS, afrigesSummary, CRM_STATUTS, crmSummary } from '../../lib/liaisons';
+import { NOT_DUE_STATUSES } from '../../lib/orders';
+import { cardTint } from '../../lib/tints';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+const denied = deny(me, { report: ['read'] });
+if (denied) return denied;
+
+const PERIODS = [7, 30, 90];
+const jours = PERIODS.includes(Number(Astro.url.searchParams.get('jours'))) ? Number(Astro.url.searchParams.get('jours')) : 30;
+const since = new Date(Date.now() - jours * 86_400_000);
+const scope = adminScope(me, Astro.cookies);
+
+const [orderStats, leadStats, catalog, lastSync, afriges, crm] = await Promise.all([
+  // Commandes du Togo dues (AfriGes ne gère que le Togo)
+  db
+    .select({
+      due: count(),
+      sent: sql<number>`count(*) filter (where ${orders.erpSyncedAt} is not null)`.mapWith(Number),
+    })
+    .from(orders)
+    .where(and(eq(orders.country, 'TG'), gte(orders.createdAt, since), notInArray(orders.status, NOT_DUE_STATUSES)))
+    .then((r) => r[0]),
+  db
+    .select({
+      total: count(),
+      sent: sql<number>`count(*) filter (where ${leads.crmSyncedAt} is not null)`.mapWith(Number),
+    })
+    .from(leads)
+    .where(and(gte(leads.createdAt, since), inArray(leads.country, scope.countries)))
+    .then((r) => r[0]),
+  db
+    .select({
+      formats: sql<number>`coalesce(sum(jsonb_array_length(${products.variants})), 0)`.mapWith(Number),
+      linked: sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${products.variants}) v where coalesce(v->>'erpRef', '') <> '')), 0)`.mapWith(Number),
+      outOfStock: sql<number>`count(*) filter (where ${products.stock} = 0 and exists (select 1 from jsonb_array_elements(${products.variants}) v where coalesce(v->>'erpRef', '') <> ''))`.mapWith(Number),
+    })
+    .from(products)
+    .where(sql`'TG' = any(${products.countries})`)
+    .then((r) => r[0]),
+  db
+    .select({ at: auditLog.createdAt, details: auditLog.details })
+    .from(auditLog)
+    .where(eq(auditLog.action, 'catalogue-maj-erp'))
+    .orderBy(desc(auditLog.createdAt))
+    .limit(1)
+    .then((r) => r[0]),
+  afrigesSummary(jours),
+  crmSummary(jours),
+]);
+
+const pct = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)} %` : '—');
+const dateTime = (d: Date | string) => new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+const ago = (iso: string) => {
+  const h = (Date.now() - Date.parse(iso)) / 3_600_000;
+  return h < 1 ? "moins d'1 h" : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} j`;
+};
+
+const siteTiles = [
+  { label: `Commandes Togo confirmées (${jours} j)`, value: String(orderStats.due), hint: `${orderStats.sent} transmises à AfriGes · ${orderStats.due - orderStats.sent} en attente`, href: '/admin/commandes?erp=attente' },
+  { label: `Demandes reçues (${jours} j)`, value: String(leadStats.total), hint: `${leadStats.sent} envoyées au CRM · ${leadStats.total - leadStats.sent} en attente`, href: '/admin/leads' },
+  { label: 'Formats reliés à AfriGes', value: `${catalog.linked} / ${catalog.formats}`, hint: `${pct(catalog.linked, catalog.formats)} des formats vendus au Togo ont une Réf. AfriGes`, href: '/admin/catalogue' },
+  { label: 'Produits reliés en rupture', value: String(catalog.outOfStock), hint: 'Stock 0 selon AfriGes', href: '/admin/catalogue' },
+  { label: 'Dernière mise à jour du catalogue', value: lastSync ? dateTime(lastSync.at) : 'Jamais', hint: lastSync ? `${(lastSync.details as { produits?: number })?.produits ?? 0} produit(s) mis à jour par AfriGes` : 'AfriGes envoie prix et stock chaque jour à 5 h 15' },
+];
+
+// Barres horizontales d'une seule teinte : longueur = nombre, valeur écrite à côté (pas de légende nécessaire).
+type Bar = { label: string; nombre: number; montant: number };
+const bars = (rows: { statut: string; nombre: number; montant: number }[], order: [string, string][]): Bar[] =>
+  order.map(([id, label]) => {
+    const r = rows.find((x) => x.statut === id);
+    return { label, nombre: r?.nombre ?? 0, montant: r?.montant ?? 0 };
+  });
+const afrigesBars = afriges.ok ? bars(afriges.data.commandes, AFRIGES_STATUTS) : [];
+const crmBars = crm.ok ? bars(crm.data.opportunites, CRM_STATUTS) : [];
+const maxOf = (b: Bar[]) => Math.max(1, ...b.map((x) => x.nombre));
+const sum = (b: Bar[], labels: string[]) => b.filter((x) => labels.includes(x.label)).reduce((s, x) => s + x.montant, 0);
+---
+
+<AdminLayout title="Liaisons AfriGes & CRM">
+  <div class="space-y-10">
+    <nav aria-label="Période" class="flex flex-wrap items-center gap-2 text-sm">
+      <span class="text-muted">Période :</span>
+      {PERIODS.map((p) => <a href={`?jours=${p}`} class:list={['btn btn-sm', p === jours ? 'btn-primary' : 'btn-secondary']} aria-current={p === jours ? 'page' : undefined}>{p} jours</a>)}
+    </nav>
+
+    <section aria-labelledby="t-site">
+      <h2 id="t-site" class="mb-3 text-xl">Sur le site</h2>
+      <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {
+          siteTiles.map((s, i) => (
+            <li>
+              <a href={s.href} class:list={['card block h-full p-4', cardTint(i), s.href && 'hover:!border-brand-600']}>
+                <p class="text-sm text-ink/70">{s.label}</p>
+                <p class="mt-1 text-2xl font-extrabold text-brand-900">{s.value}</p>
+                <p class="mt-1 text-xs text-muted">{s.hint}</p>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <section aria-labelledby="t-afriges" class:list={['card p-5', cardTint(5)]}>
+        <h2 id="t-afriges" class="text-xl">Dans AfriGes : commandes en ligne</h2>
+        {
+          !afriges.ok ? (
+            <p class="mt-3 text-sm text-warning">AfriGes {afriges.error} : chiffres indisponibles pour le moment.</p>
+          ) : (
+            <>
+              <p class="mt-1 text-sm text-muted">
+                Bons de commande « WEB-… » créés sur {jours} jours.
+                {afriges.data.delaiValidationHeures !== null && <> Délai moyen de validation : <strong class="text-ink">{afriges.data.delaiValidationHeures} h</strong>.</>}
+              </p>
+              <ul class="mt-4 space-y-2" aria-label="Commandes par statut">
+                {afrigesBars.map((b) => (
+                  <li class="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm" title={`${b.label} : ${b.nombre} commande(s), ${formatPrice(b.montant)}`}>
+                    <span>{b.label}</span>
+                    <span class="h-3 rounded-r bg-line/40"><span class="block h-3 rounded-r bg-brand-600" style={`width:${(b.nombre / maxOf(afrigesBars)) * 100}%`} /></span>
+                    <span class="tabular-nums"><strong>{b.nombre}</strong> · {formatPrice(b.montant)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p class="mt-4 text-sm">
+                Expédiées ou livrées : <strong>{formatPrice(sum(afrigesBars, ['Expédiée', 'Livrée']))}</strong>
+                {afriges.data.lignesHorsCatalogue > 0 && <> · <span class="text-warning">{afriges.data.lignesHorsCatalogue} article(s) sans Réf. AfriGes à associer</span></>}
+              </p>
+              <h3 class="mt-5 text-base">À valider dans AfriGes</h3>
+              {afriges.data.aValider.length ? (
+                <table class="mt-2 w-full text-sm">
+                  <thead class="text-left text-muted"><tr><th class="py-1">Bon</th><th>Client</th><th class="text-right">Montant</th><th class="text-right">Attente</th></tr></thead>
+                  <tbody>
+                    {afriges.data.aValider.map((c) => (
+                      <tr class="border-t border-line">
+                        <td class="py-1.5">{c.reference}{c.horsCatalogue > 0 && <span class="badge badge-sur-commande ml-1">{c.horsCatalogue} à associer</span>}</td>
+                        <td>{c.client}</td>
+                        <td class="text-right tabular-nums">{formatPrice(c.montant)}</td>
+                        <td class="text-right">{ago(c.depuis)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p class="mt-2 text-sm text-muted">Aucune commande en attente de validation.</p>
+              )}
+            </>
+          )
+        }
+      </section>
+
+      <section aria-labelledby="t-crm" class:list={['card p-5', cardTint(6)]}>
+        <h2 id="t-crm" class="text-xl">Dans le CRM : demandes du site</h2>
+        {
+          !crm.ok ? (
+            <p class="mt-3 text-sm text-warning">CRM {crm.error} : chiffres indisponibles pour le moment.</p>
+          ) : (
+            <>
+              <p class="mt-1 text-sm text-muted">
+                Sur {jours} jours : <strong class="text-ink">{crm.data.contacts}</strong> nouveau(x) contact(s) venus du site. Opportunités (devis B2B, fournisseurs, partenaires, investisseurs) par étape :
+              </p>
+              <ul class="mt-4 space-y-2" aria-label="Opportunités par étape">
+                {crmBars.map((b) => (
+                  <li class="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm" title={`${b.label} : ${b.nombre} opportunité(s)`}>
+                    <span>{b.label}</span>
+                    <span class="h-3 rounded-r bg-line/40"><span class="block h-3 rounded-r bg-brand-600" style={`width:${(b.nombre / maxOf(crmBars)) * 100}%`} /></span>
+                    <span class="tabular-nums"><strong>{b.nombre}</strong>{b.montant > 0 && <> · {formatPrice(b.montant)}</>}</span>
+                  </li>
+                ))}
+              </ul>
+              <p class="mt-4 text-sm">
+                Traitées : <strong>{pct(crmBars.slice(1).reduce((s, b) => s + b.nombre, 0), crmBars.reduce((s, b) => s + b.nombre, 0))}</strong> des opportunités ·
+                gagnées : <strong>{crmBars.find((b) => b.label === 'Gagnée')?.nombre ?? 0}</strong>
+              </p>
+              <h3 class="mt-5 text-base">Pas encore traitées</h3>
+              {crm.data.aTraiter.length ? (
+                <ul class="mt-2 divide-y divide-line text-sm">
+                  {crm.data.aTraiter.map((o) => (
+                    <li class="flex justify-between gap-3 py-1.5"><span>{o.nom}</span><span class="shrink-0 text-muted">{ago(o.depuis)}</span></li>
+                  ))}
+                </ul>
+              ) : (
+                <p class="mt-2 text-sm text-muted">Toutes les opportunités venues du site ont été prises en charge.</p>
+              )}
+            </>
+          )
+        }
+      </section>
+    </div>
+  </div>
+</AdminLayout>
