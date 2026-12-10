@@ -6,7 +6,7 @@ import { canBuyOnline, getCatalog, unitPriceFor } from './catalog';
 import { canUsePriceType, listPriceTypes, typedPrice } from './price-types';
 import { computeTotals } from './pricing';
 import { checkPromo } from './promotions';
-import { clampQuantity, MAX_QTY, offerFor, parseCartVariantId, tierPrice } from './sale-modes';
+import { clampQuantity, MAX_GROS_QTY, MAX_QTY, offerFor, parseCartVariantId, tierPrice } from './sale-modes';
 import { activeZones, commerceOf, getSettings } from './settings';
 import { currencyOf, DEFAULT_COUNTRY, type CountryCode } from './countries';
 
@@ -67,7 +67,8 @@ export async function quote(input: {
     const variant = ref ? product?.data.variants.find((v) => v.id === ref.variantId) : undefined;
     const offer = variant && ref ? offerFor(variant, ref.mode, ref.unit) : undefined;
     let quantity = Math.floor(Number(entry?.quantity));
-    if (!product || !variant || !offer || !(quantity >= 1 && quantity <= MAX_QTY)) {
+    // À l'unité : 999 au plus par ligne ; en gros : pas de limite propre (seulement « Jusqu'à » du dernier palier).
+    if (!product || !variant || !offer || !(quantity >= 1 && quantity <= (ref?.mode === 'gros' ? MAX_GROS_QTY : MAX_QTY))) {
       invalid = true;
       problems.push('Un article du panier n’existe plus et a été retiré.');
       continue;

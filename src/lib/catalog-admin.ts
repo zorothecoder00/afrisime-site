@@ -52,7 +52,6 @@ function parseSale(r: Record<string, string>, variant: ProductVariant, countries
     if ([min, max, price, perUnitRaw, bj, gh].some((n) => Number.isNaN(n))) return `palier ${k} : nombres invalides (entiers positifs).`;
     if (min === undefined || price === undefined) return `palier ${k} : indiquez « À partir de » et le prix.`;
     if (max !== undefined && max < min) return `palier ${k} : « Jusqu'à » est plus petit que « À partir de ».`;
-    if (max !== undefined && max > MAX_QTY) return `palier ${k} : « Jusqu'à » est limité à ${MAX_QTY}.`;
     const unitName = unit || 'pièce';
     const perUnit = unitKey(unitName) === 'piece' ? 1 : (perUnitRaw ?? 1);
     if ((bj !== undefined && !(bj > 0)) || (gh !== undefined && !(gh > 0))) return `palier ${k} : les prix doivent être positifs.`;

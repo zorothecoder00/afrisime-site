@@ -19,7 +19,10 @@ export const SALE_MODE_LABELS: Record<SaleMode, string> = { unite: 'Unité', gro
 /** « Pas de vente à l'unité », « Pas de vente en gros ». */
 export const SALE_MODE_IN: Record<SaleMode, string> = { unite: 'à l’unité', gros: 'en gros' };
 
+/** Quantité maximale par ligne à l'unité. */
 export const MAX_QTY = 999;
+/** En gros : pas de limite propre (seulement « Jusqu'à » du dernier palier, s'il est rempli) ; garde-fou technique. */
+export const MAX_GROS_QTY = 10_000_000;
 
 /** Palier de prix de gros. */
 export type PriceTier = {
@@ -131,7 +134,7 @@ function grosOffers(v: ProductVariant): Offer[] {
   return [...byUnit.entries()].map(([key, tiers], index) => {
     const min = tiers[0].min;
     const last = tiers[tiers.length - 1];
-    const max = Math.max(min, Math.min(MAX_QTY, last.max ?? MAX_QTY));
+    const max = Math.max(min, Math.min(MAX_GROS_QTY, last.max ?? MAX_GROS_QTY));
     return {
       mode: 'gros' as const,
       id: cartVariantId(v.id, 'gros', index === 0 ? undefined : key),

@@ -139,7 +139,7 @@ import { cardTint } from '../lib/tints';
         <div class="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
           <div class="flex items-center rounded-lg border border-line bg-white">
             <button type="button" class="px-3 py-1.5" data-step="-1"><span class="sr-only">Diminuer</span>−</button>
-            <input type="number" min="1" max="999" inputmode="numeric" class="w-12 border-0 bg-transparent text-center font-bold focus:outline-none" data-qty />
+            <input type="number" min="1" inputmode="numeric" class="w-16 border-0 bg-transparent text-center font-bold focus:outline-none" data-qty />
             <button type="button" class="px-3 py-1.5" data-step="1"><span class="sr-only">Augmenter</span>+</button>
           </div>
           <p class="text-right text-lg font-extrabold text-ink" data-line-total></p>
@@ -199,7 +199,7 @@ import { cardTint } from '../lib/tints';
     const per = grosUnit
       ? `par ${grosUnit} (prix de gros${nextTier ? ` ; ${formatPrice(nextTier.price)} dès ${nextTier.min}` : ''})`
       : 'l’unité';
-    const range = [item.min && item.min > 1 ? `min. ${item.min}` : '', item.max && item.max < 999 ? `max. ${item.max}` : ''].filter(Boolean).join(', ');
+    const range = [item.min && item.min > 1 ? `min. ${item.min}` : '', item.max && item.max < (item.variantId.includes('@gros') ? 10_000_000 : 999) ? `max. ${item.max}` : ''].filter(Boolean).join(', ');
     li.querySelector('[data-unit-price]')!.textContent = `${formatPrice(item.price)} ${per}${range ? ` · ${range}` : ''}`;
     li.querySelector('[data-line-total]')!.textContent = formatPrice(item.price * item.quantity);
     const qty = li.querySelector<HTMLInputElement>('[data-qty]')!;

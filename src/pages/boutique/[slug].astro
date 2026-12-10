@@ -365,7 +365,7 @@ for (const f of p.features) {
               <div class="flex items-center rounded-xl border border-line bg-white">
                 <button type="button" class="px-4 py-2.5" data-qty-step="-1" aria-label="Diminuer la quantité"><Icon name="minus" size={16} /></button>
                 <label for="quantite" class="sr-only">Quantité</label>
-                <input id="quantite" type="number" min="1" max="999" value="1" inputmode="numeric" class="w-14 border-0 bg-transparent text-center font-bold focus:outline-none" />
+                <input id="quantite" type="number" min="1" value="1" inputmode="numeric" class="w-20 border-0 bg-transparent text-center font-bold focus:outline-none" />
                 <button type="button" class="px-4 py-2.5" data-qty-step="1" aria-label="Augmenter la quantité"><Icon name="plus" size={16} /></button>
               </div>
             )
@@ -771,14 +771,14 @@ for (const f of p.features) {
     renderStock(stock, enough);
     // Quantités autorisées (dans l'unité choisie) ; boutons d'achat désactivés si le format n'est pas vendu ainsi ou épuisé.
     if (qty) {
-      const max = Math.min(offer?.max ?? 999, enough ? stockMax : 999);
+      const max = Math.min(offer?.max ?? 999, enough ? stockMax : Infinity);
       qty.min = String(offer?.min ?? 1);
       qty.max = String(max);
       qty.value = String(clampQuantity(Number(qty.value), { min: offer?.min ?? 1, max }));
     }
     renderTierPrice();
     if (qtyHint) {
-      const parts = [offer && offer.min > 1 ? `minimum ${offer.min}` : '', offer && offer.max < 999 ? `maximum ${offer.max}` : ''].filter(Boolean);
+      const parts = [offer && offer.min > 1 ? `minimum ${offer.min}` : '', offer && offer.max < (mode === 'gros' ? 10_000_000 : 999) ? `maximum ${offer.max}` : ''].filter(Boolean);
       qtyHint.hidden = !parts.length && mode !== 'gros';
       qtyHint.textContent = mode === 'gros' ? `Quantité en ${plural(unitName, 2)}${parts.length ? ` : ${parts.join(', ')}` : ''}.` : parts.length ? `Quantité par commande : ${parts.join(', ')}.` : '';
     }
@@ -852,7 +852,7 @@ for (const f of p.features) {
     b.addEventListener('click', () => {
       if (!qty) return;
       const next = (Number(qty.value) || 1) + Number(b.dataset.qtyStep);
-      qty.value = String(clampQuantity(next, { min: Number(qty.min) || 1, max: Number(qty.max) || 999 }));
+      qty.value = String(clampQuantity(next, { min: Number(qty.min) || 1, max: Number(qty.max) || Infinity }));
       renderTierPrice();
     }),
   );
