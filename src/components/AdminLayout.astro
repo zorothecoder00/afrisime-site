@@ -58,7 +58,7 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
               <summary class="cursor-pointer list-none font-semibold hover:text-white [&::-webkit-details-marker]:hidden">
                 Pays : <span class="inline-flex items-center gap-1.5 text-white">{scope.selected && <Flag country={scope.selected} />}{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
               </summary>
-              <ul class="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-line bg-white p-1 text-sm text-ink shadow-lg">
+              <ul class="absolute right-0 z-50 mt-2 max-h-[70vh] w-56 overflow-y-auto rounded-xl border border-line bg-white p-1 text-sm text-ink shadow-lg">
                 <li><a href={`/admin/pays?c=ALL&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', !scope.selected && 'font-bold text-brand-800']}>Tous mes pays</a></li>
                 {scope.allowed.map((c) => (
                   <li><a href={`/admin/pays?c=${c}&retour=${returnTo}`} class:list={['flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas', scope.selected === c && 'font-bold text-brand-800']}><Flag country={c} />{COUNTRIES[c].name}</a></li>

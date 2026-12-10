@@ -8,7 +8,7 @@ import Field from '../../components/ui/Field.astro';
 import Icon, { type IconName } from '../../components/ui/Icon.astro';
 import { formatPrice as formatAmount } from '../../lib/format';
 import { activeZones, checkoutPaymentMethods, getSettings } from '../../lib/settings';
-import { currencyOf } from '../../lib/countries';
+import { COUNTRIES, currencyOf } from '../../lib/countries';
 
 const settings = await getSettings();
 const country = Astro.locals.country;
@@ -19,7 +19,7 @@ const EXAMPLES = {
   TG: { phone: '90 00 00 00', city: 'Lomé, Tokoin' },
   BJ: { phone: '01 90 00 00 00', city: 'Cotonou, Akpakpa' },
   GH: { phone: '024 000 0000', city: 'Accra, Osu' },
-}[country];
+}[country as 'TG'] ?? { phone: `+${COUNTRIES[country].dialCode} …`, city: 'Ville, quartier' };
 // Sans prestataire de paiement configuré, Mobile Money et carte ne sont pas proposés.
 const methods = checkoutPaymentMethods(settings, country);
 const methodIcon: Record<string, IconName> = { 'mobile-money': 'phone', carte: 'shield', livraison: 'truck' };

@@ -18,7 +18,7 @@ export function normalizeCode(code: unknown) {
  * « FCFA : Togo et Bénin » = monnaie XOF, tous ses pays ; « FCFA : Togo » = XOF limité au Togo…
  */
 export const PROMO_ZONES = {
-  XOF: { label: 'FCFA : Togo et Bénin', currency: 'XOF', countries: [] },
+  XOF: { label: 'FCFA : tous les pays en FCFA', currency: 'XOF', countries: [] },
   'XOF-TG': { label: 'FCFA : Togo seulement', currency: 'XOF', countries: ['TG'] },
   'XOF-BJ': { label: 'FCFA : Bénin seulement', currency: 'XOF', countries: ['BJ'] },
   GHS: { label: 'Cedis : Ghana', currency: 'GHS', countries: [] },

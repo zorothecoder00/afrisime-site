@@ -11,7 +11,7 @@ import { erpWebhookConfigured } from '../../lib/erp-auth';
 import { getPaymentProvider } from '../../lib/payments/providers';
 import { can } from '../../lib/roles';
 import { commerceOf, getSettings, saveSettings } from '../../lib/settings';
-import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from '../../lib/countries';
+import { COUNTRIES, COUNTRY_CODES, COUNTRY_REGIONS, countriesOfRegion, currencyOf, isCountry, type CountryCode } from '../../lib/countries';
 import { amountInput, CURRENCY_LABEL, parseAmount } from '../../lib/format';
 import { isValidEmail } from '../../lib/validation';
 import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl } from '../../lib/media';
@@ -200,11 +200,25 @@ const ok = Astro.url.searchParams.get('ok');
       <form method="post" class:list={['card mt-6 scroll-mt-24 p-5', cardTint(1)]} id="livraison">
         <input type="hidden" name="action" value="livraison" />
         <input type="hidden" name="country" value={commerceCountry} />
-        <nav class="mb-4 flex flex-wrap gap-2" aria-label="Pays">
-          {COUNTRY_CODES.map((c) => (
+        <nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="Pays">
+          {(['TG', 'BJ', 'GH'] as const).map((c) => (
             <a href={`?livraison=${c}#livraison`} class:list={['btn btn-sm', c === commerceCountry ? 'btn-primary' : 'btn-secondary']} aria-current={c === commerceCountry ? 'page' : undefined}>{COUNTRIES[c].name}</a>
           ))}
+          <label class="flex items-center gap-2 text-sm">
+            <span class="font-semibold">Autre pays :</span>
+            <select class="input w-auto py-1" onchange="location.href='?livraison='+this.value+'#livraison'">
+              <option value="">Choisir…</option>
+              {COUNTRY_REGIONS.map((region) => (
+                <optgroup label={region}>
+                  {countriesOfRegion(region).filter((c) => !['TG', 'BJ', 'GH'].includes(c)).map((c) => <option value={c} selected={c === commerceCountry}>{COUNTRIES[c].name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
         </nav>
+        {!['TG', 'BJ', 'GH'].includes(commerceCountry) && !s.countries?.[commerceCountry as 'NG'] && (
+          <p class="mb-3 rounded-lg bg-info/10 p-3 text-sm">Réglages par défaut (non encore enregistrés pour ce pays) : expédition depuis le Togo, frais et délai confirmés par l'équipe, paiement après confirmation. Montants en FCFA en attendant la monnaie du pays.</p>
+        )}
         <h2 class="text-xl">Livraison · {COUNTRIES[commerceCountry].name}</h2>
         <p class="hint">Frais recalculés par le serveur à chaque commande. « Offerte au-delà du seuil » : livraison gratuite dès le montant ci-dessous.</p>
         <div class="mt-3 overflow-x-auto">

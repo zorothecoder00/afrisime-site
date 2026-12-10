@@ -15,7 +15,7 @@ import { formatDate, PRO_STATUS_LABELS } from '../../lib/format';
 import { can, isStaff, ROLE_LABELS, roles, type RoleName } from '../../lib/roles';
 import { isValidEmail } from '../../lib/validation';
 import { adminScope, inScope } from '../../lib/admin-scope';
-import { COUNTRIES, COUNTRY_CODES, isCountry } from '../../lib/countries';
+import { COUNTRIES, COUNTRY_CODES, COUNTRY_REGIONS, countriesOfRegion, isCountry } from '../../lib/countries';
 
 const me = Astro.locals.user!;
 const canPro = can(me.role, { pro: ['validate'] });
@@ -265,9 +265,17 @@ const filters = [
                 <input type="hidden" name="action" value="countries" />
                 <input type="hidden" name="id" value={u.id} />
                 <span class="font-semibold">Pays :</span>
-                {COUNTRY_CODES.map((c) => (
-                  <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} checked={u.countries.includes(c)} /><Flag country={c} />{COUNTRIES[c].name}</label>
-                ))}
+                <details class="w-full rounded-lg border border-line bg-white/60 p-2">
+                  <summary class="cursor-pointer font-semibold">{u.countries.length ? `${u.countries.length} pays` : 'Tous les pays'}</summary>
+                  {COUNTRY_REGIONS.map((region) => (
+                    <fieldset class="mt-2">
+                      <legend class="font-bold uppercase tracking-wide text-muted">{region}</legend>
+                      <div class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+                        {countriesOfRegion(region).map((c) => <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} checked={u.countries.includes(c)} /><Flag country={c} class="h-3 w-[18px]" />{COUNTRIES[c].name}</label>)}
+                      </div>
+                    </fieldset>
+                  ))}
+                </details>
                 <button class="btn btn-secondary btn-sm" data-confirm="Changer les pays de ce compte ? Ses sessions seront fermées.">Enregistrer</button>
               </form>
             )}
@@ -299,7 +307,17 @@ const filters = [
         <fieldset class="flex flex-wrap items-center gap-3 text-sm sm:col-span-4">
           <legend class="sr-only">Pays</legend>
           <span class="font-semibold">Pays rattachés :</span>
-          {COUNTRY_CODES.map((c) => <label class="flex items-center gap-1.5"><input type="checkbox" name="countries" value={c} /><Flag country={c} />{COUNTRIES[c].name}</label>)}
+          <details class="w-full rounded-lg border border-line bg-white/60 p-2">
+                  <summary class="cursor-pointer font-semibold">Choisir des pays</summary>
+                  {COUNTRY_REGIONS.map((region) => (
+                    <fieldset class="mt-2">
+                      <legend class="font-bold uppercase tracking-wide text-muted">{region}</legend>
+                      <div class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+                        {countriesOfRegion(region).map((c) => <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} /><Flag country={c} class="h-3 w-[18px]" />{COUNTRIES[c].name}</label>)}
+                      </div>
+                    </fieldset>
+                  ))}
+                </details>
           <span class="hint">Aucun coché : tous les pays. Le super administrateur voit toujours tous les pays.</span>
         </fieldset>
         <button class="btn btn-primary btn-sm">Créer</button>

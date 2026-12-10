@@ -137,11 +137,13 @@ Une modification du prix à l'unité faite ici est donc remplacée le lendemain 
 - Un produit « Sur commande » n'est pas limité par le stock. À 0, un produit disponible passe « Temporairement indisponible » ; il redevient disponible quand le stock revient.
 - **Synchro** : chaque heure (GitHub Actions) et chaque nuit (Vercel). L'offre gratuite de Vercel n'autorise qu'une tâche planifiée par jour, d'où le relais horaire par GitHub.
 
-### Pays : Togo, Bénin, Ghana
+### Pays : les 54 pays d'Afrique
+
+La boutique vend dans les **54 pays d'Afrique**. Le Togo, le Bénin et le Ghana ont leurs prix et leurs réglages propres ; les **51 autres pays** vendent **au prix du Togo, en FCFA**, en attendant que leur monnaie soit ajoutée (naira, shilling, dirham…), avec une livraison et un paiement par défaut (voir 10. Paramètres). Le paiement en ligne (Mobile Money, carte) n'est proposé qu'au Togo et au Bénin.
 
 La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Togo par défaut) et peut en changer avec le sélecteur de l'en-tête (**drapeau** du pays, à côté du compte) ; son choix est mémorisé. Il ne voit que les produits vendus dans ce pays, à leurs prix et dans leur monnaie, et commande avec la livraison et les moyens de paiement du pays. Un produit non vendu dans son pays le renvoie à la boutique avec la liste des pays où il est disponible. Chaque pays a son propre panier.
 
-- **Pays de vente** (carte Publication de la fiche produit) : cochez les pays. Les produits existants sont vendus au Togo uniquement tant que rien d'autre n'est coché.
+- **Pays de vente** (carte Publication de la fiche produit) : Togo, Bénin et Ghana en tête, puis la rubrique repliable **« Autres pays d'Afrique »**, rangés par région, avec « Tout cocher » et « Tout décocher ». Les produits existants sont vendus au Togo uniquement tant que rien d'autre n'est coché.
 - **Prix** : le bloc « Prix au Togo » de chaque format donne les prix du **Togo**. Cocher Bénin ou Ghana fait apparaître, dans chaque format, un bloc pour ce pays (prix d'un article, prix barré) et une colonne par pays dans les paliers de gros.
   - *Bénin* (FCFA) : facultatif ; sans prix saisi, ce sont ceux du Togo.
   - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
@@ -158,8 +160,7 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
 
 Le catalogue AfriSime couvre les **54 pays d'Afrique** (produits locaux, spécialités nationales et produits importés). Chaque produit garde la liste des pays où il est disponible :
 
-- **Pays de vente** (Togo, Bénin, Ghana) : la boutique en ligne y vend le produit, avec ses prix, sa livraison et son paiement.
-- **Disponibilité catalogue** (fiche produit, carte Publication, rubrique repliable « Disponibilité catalogue ») : les **51 autres pays**, rangés par région, où le produit est disponible mais pas encore vendu en ligne (ni boutique, ni prix, ni livraison). Un produit peut n'être disponible que dans ces pays.
+- **Pays de vente** : les pays du catalogue où le produit est disponible sont aussi ceux où la boutique le vend. Un produit du Kenya est ainsi proposé aux visiteurs du Kenya, au prix du Togo en FCFA. Pour le vendre ailleurs (par exemple au Togo), cochez le pays dans sa fiche.
 - **Catalogue › Produits** : filtre **Pays** (54 pays par région) et nombre de pays de chaque produit ; 50 produits par page.
 - Les produits repris du catalogue PDF sont **masqués** et **« Sur commande »**, avec un seul format (« 1 kg », « Bouteille 1 L », « Sachet 250 g »…) et un **prix estimé** en FCFA (prix courants à Lomé). Ces prix sont **indicatifs** : vérifiez-les et corrigez-les avant de rendre un produit visible. Pour en vendre un : contrôlez ses formats et ses prix (ou sa Réf. AfriGes), cochez ses pays de vente, choisissez le statut, puis cochez « Visible sur le site ».
 - **Photos** : chaque produit a reçu, quand elle existait, une photo libre de droits trouvée sur **Wikimedia Commons**. Elles ont été choisies automatiquement : remplacez celles qui ne montrent pas le bon produit (retirez-la dans la fiche et envoyez la vôtre). Leur **auteur et leur licence** s'affichent sous la photo, sur la fiche du produit (« Crédit photo »), comme l'exigent ces licences : ne les retirez pas tant que la photo est utilisée. Une photo envoyée par l'équipe n'a pas de crédit. Leurs caractéristiques reprennent le catalogue : conditionnements courants, usage ou principaux pays fournisseurs, et « Spécialité de » pour les spécialités nationales.
@@ -247,7 +248,7 @@ Les clients **connectés** notent un produit de **1 à 5 étoiles**, avec un com
 ## 9. Paramètres
 
 - **Identité et coordonnées** (super administrateur) : téléphone, WhatsApp, e-mail, adresse, horaires, réseaux sociaux, message du bandeau.
-- **Livraison et paiement**, un onglet par pays (Togo, Bénin, Ghana) : zones, frais, délais, seuil de livraison offerte (dans la monnaie du pays ; 0 = jamais), moyens de paiement. Le Bénin et le Ghana démarrent avec le seul retrait au dépôt : ajoutez leurs zones avant d'y vendre.
+- **Livraison et paiement**, un onglet par pays (Togo, Bénin, Ghana, et la liste **« Autre pays »** pour les 51 autres) : zones, frais, délais, seuil de livraison offerte (dans la monnaie du pays ; 0 = jamais), moyens de paiement. Le Bénin et le Ghana démarrent avec le seul retrait au dépôt : ajoutez leurs zones avant d'y vendre. Un autre pays, tant que rien n'est enregistré pour lui, propose « Expédition depuis le Togo » (frais et délai confirmés par l'équipe) et « Paiement après confirmation » ; ses montants sont en FCFA.
 - **Moyens de paiement** : activer ou désactiver le paiement à la livraison, Mobile Money, carte. Au **Ghana**, seul le paiement à la livraison est proposé (FedaPay ne traite que le FCFA). Tant que la clé FedaPay n'est pas configurée, Mobile Money et carte sont masqués à la commande même s'ils sont actifs : seul le paiement à la livraison est proposé.
 - **Intégrations** : état des branchements (paiement, e-mails, SMS, ERP AfriGes, CRM AfriFlow). Ils se règlent sur l'hébergeur par l'équipe technique (docs/deploiement.md).
 

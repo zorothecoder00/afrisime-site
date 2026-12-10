@@ -4,7 +4,7 @@
 import { settings } from '../db/schema';
 import { DELIVERY_ZONES, FREE_DELIVERY_THRESHOLD, NAV, PAYMENT_METHODS, SITE, type DeliveryZone, type NavItem, type PaymentMethod } from '../data/site';
 import { cached, invalidate } from './cache';
-import { currencyOf, DEFAULT_COUNTRY, type CountryCode } from './countries';
+import { DEFAULT_COUNTRY, type CountryCode } from './countries';
 import { db } from './db';
 import { getPaymentProvider } from './payments/providers';
 
@@ -32,7 +32,7 @@ export type Settings = {
   delivery: { zones: DeliveryZone[]; freeThreshold: number };
   payments: { methods: PaymentMethod[] };
   /** Livraison et paiement des autres pays (frais et seuil dans la monnaie du pays ; cedis en pesewas). */
-  countries: Record<Exclude<CountryCode, 'TG'>, CountryCommerce>;
+  countries: Partial<Record<Exclude<CountryCode, 'TG'>, CountryCommerce>>;
   /** Mot de bienvenue du dirigeant (page Qui sommes-nous › Notre histoire). */
   welcome: {
     enabled: boolean;
@@ -63,6 +63,20 @@ export type CountryCommerce = { delivery: Settings['delivery']; payments: Settin
 export type SettingsKey = keyof Settings;
 
 const PICKUP: DeliveryZone = { id: 'retrait', label: 'Retrait au dépôt AfriSime (gratuit)', fee: 0, delay: 'Dès 2 h après confirmation', freeAbove: false, active: true };
+
+/**
+ * Pays ouverts sans réglage propre : expédition depuis le Togo, frais et délai confirmés par l'équipe,
+ * paiement à la commande confirmée (le paiement en ligne n'est proposé qu'au Togo et au Bénin).
+ */
+const OTHER_COUNTRY: CountryCommerce = {
+  delivery: {
+    zones: [{ id: 'expedition', label: 'Expédition depuis le Togo', fee: 0, delay: 'Frais et délai confirmés par notre équipe', freeAbove: false, active: true }],
+    freeThreshold: 0,
+  },
+  payments: {
+    methods: [{ id: 'livraison', label: 'Paiement après confirmation', description: 'Notre équipe vous contacte pour les frais de livraison et le paiement.', enabled: true }],
+  },
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   identity: { name: SITE.name, tagline: SITE.tagline, description: SITE.description, topBar: SITE.topBar },
@@ -145,7 +159,7 @@ export function contactLinks(contact: Settings['contact']) {
 export function commerceOf(s: Settings, country: CountryCode = DEFAULT_COUNTRY): CountryCommerce {
   if (country === DEFAULT_COUNTRY) return { delivery: s.delivery, payments: s.payments };
   const other = country as Exclude<CountryCode, 'TG'>;
-  return s.countries?.[other] ?? DEFAULT_SETTINGS.countries[other];
+  return s.countries?.[other] ?? DEFAULT_SETTINGS.countries[other] ?? OTHER_COUNTRY;
 }
 
 export function activeZones(s: Settings, country: CountryCode = DEFAULT_COUNTRY) {
@@ -161,6 +175,7 @@ export function enabledPaymentMethods(s: Settings, country: CountryCode = DEFAUL
  * configuré, et dans un pays en FCFA (FedaPay ne traite pas les cedis).
  */
 export function checkoutPaymentMethods(s: Settings, country: CountryCode = DEFAULT_COUNTRY) {
-  const online = !!getPaymentProvider() && currencyOf(country) === 'XOF';
+  // Le prestataire (FedaPay) ne couvre que le Togo et le Bénin.
+  const online = !!getPaymentProvider() && (country === 'TG' || country === 'BJ');
   return enabledPaymentMethods(s, country).filter((m) => online || !ONLINE_METHODS.includes(m.id));
 }

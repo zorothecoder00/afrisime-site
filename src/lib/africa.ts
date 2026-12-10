@@ -1,7 +1,7 @@
 // Les 54 pays d'Afrique du catalogue AfriSime (« Catalogue des produits, 54 pays d'Afrique »).
 // Un produit peut être disponible dans n'importe lequel (products.countries) : c'est sa disponibilité
-// catalogue. Seuls les pays de vente (src/lib/countries.ts : Togo, Bénin, Ghana) ont une boutique en
-// ligne (prix, monnaie, livraison, paiement) ; les autres s'ouvriront à la vente un par un.
+// catalogue. Tous sont aussi des pays de vente (src/lib/countries.ts), au prix du Togo en FCFA en
+// attendant leur monnaie (le Ghana a ses prix en cedis).
 // Module sans dépendance serveur.
 
 export type AfricanCountry = { code: string; name: string; region: string; currency: string };

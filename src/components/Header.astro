@@ -5,7 +5,7 @@ import Flag from './ui/Flag.astro';
 import { activeCampaigns } from '../lib/promotions';
 import { contactLinks, getSettings } from '../lib/settings';
 import { getPageTexts } from '../lib/page-texts';
-import { COUNTRIES, COUNTRY_CODES } from '../lib/countries';
+import { COUNTRIES, COUNTRY_REGIONS, countriesOfRegion } from '../lib/countries';
 
 const { navigation: NAV, contact } = await getSettings();
 // Libellés des boutons pro : Textes du site › En-tête et pied de page.
@@ -106,19 +106,23 @@ const isActive = (href: string) => {
           <span class="hidden text-sm font-semibold 2xl:inline" data-country-name>{COUNTRIES.TG.name}</span>
           <span class="hidden 2xl:inline"><Icon name="down" size={14} /></span>
         </summary>
-        <ul class="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-line bg-white p-1 shadow-lg">
-          <li class="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Boutique</li>
+        <div class="absolute right-0 z-50 mt-2 max-h-[70vh] w-64 overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-1 shadow-lg">
           {
-            COUNTRY_CODES.map((c) => (
-              <li>
-                <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
-                  <span class="inline-flex" aria-hidden="true"><Flag country={c} class="h-4 w-6" /></span>
-                  {COUNTRIES[c].name}
-                </a>
-              </li>
+            COUNTRY_REGIONS.map((region) => (
+              <ul aria-label={region}>
+                <li class="sticky top-0 bg-white px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">{region}</li>
+                {countriesOfRegion(region).map((c) => (
+                  <li>
+                    <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
+                      <span class="inline-flex" aria-hidden="true"><Flag country={c} class="h-4 w-6" /></span>
+                      {COUNTRIES[c].name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             ))
           }
-        </ul>
+        </div>
       </details>
       )}
       <a href="/compte" class="btn btn-ghost btn-sm" aria-label="Mon compte">

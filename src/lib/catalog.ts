@@ -153,7 +153,7 @@ async function loadCatalog(includeUnpublished: boolean) {
 
 /**
  * Prix d'un format dans un pays : Togo = prix de base ; Bénin = prix du Bénin s'il est saisi, sinon
- * ceux du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null).
+ * ceux du Togo ; autres pays (en FCFA en attendant leur monnaie) = prix du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null).
  * Gros : paliers du Togo, au prix du pays saisi pour chaque palier (Bénin : prix du Togo à défaut ;
  * Ghana : un palier sans prix en cedis n'y est pas proposé). Le prix pro et les types de prix (crédit…)
  * restent propres au Togo et au Bénin sans prix spécifique.
@@ -161,8 +161,8 @@ async function loadCatalog(includeUnpublished: boolean) {
 export function variantForCountry(v: ProductVariant, country: CountryCode): ProductVariant | null {
   const { byCountry, ...base } = v;
   if (country === DEFAULT_COUNTRY) return base;
-  const local = byCountry?.[country as Exclude<CountryCode, 'TG'>];
-  if (!local) return country === 'BJ' ? base : null;
+  const local = byCountry?.[country as 'BJ' | 'GH'];
+  if (!local) return country === 'GH' ? null : base;
   const code = country as 'BJ' | 'GH';
   const baseGros = base.sale?.gros;
   // Paliers au prix du pays ; ancien prix de gros unique du pays : un seul palier.

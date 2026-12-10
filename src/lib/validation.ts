@@ -14,7 +14,8 @@ const LOCAL_PHONE: Record<string, RegExp> = {
 
 export function isValidPhone(value: string, country = 'TG'): boolean {
   const digits = value.replace(/[\s.\-()]/g, '');
-  return (LOCAL_PHONE[country] ?? LOCAL_PHONE.TG).test(digits) || /^\+[1-9]\d{7,14}$/.test(digits);
+  // Autres pays : numéro local de 7 à 11 chiffres, ou international.
+  return (LOCAL_PHONE[country] ?? /^0?\d{7,11}$/).test(digits) || /^(\+|00)[1-9]\d{7,14}$/.test(digits);
 }
 
 export function isValidEmail(value: string): boolean {

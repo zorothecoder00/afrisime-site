@@ -3,7 +3,6 @@ import type { ProductFeature, ProductVariant, products } from '../db/schema';
 import { bool, int, isSlug, optionalStr, rows, slugify, str } from './admin';
 import { MAX_QTY, unitKey, type SaleOption } from './sale-modes';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from './countries';
-import { isAfricanCountry } from './africa';
 import { parseAmount } from './format';
 
 export const PRODUCT_STATUSES = ['disponible', 'sur-commande', 'indisponible', 'devis'] as const;
@@ -123,9 +122,7 @@ export function parseProductForm(form: FormData) {
   // Pays de vente (au moins un) ; prix du Bénin et du Ghana lus avec chaque format.
   // Sans la section « Pays de vente » (marqueur countries-sent absent) : Togo, comme avant l'ajout des pays.
   const countries = form.has('countries-sent') ? COUNTRY_CODES.filter((c) => form.getAll('countries').includes(c)) : (['TG'] as CountryCode[]);
-  // Disponibilité catalogue dans les autres pays d'Afrique (pas encore ouverts à la vente en ligne).
-  const catalogCountries = form.getAll('catalogCountries').map(String).filter((c) => isAfricanCountry(c) && !isCountry(c));
-  if (!countries.length && !catalogCountries.length) errors.countries = 'Choisissez au moins un pays (de vente ou du catalogue).';
+  if (!countries.length) errors.countries = 'Choisissez au moins un pays de vente.';
 
   const variants: ProductVariant[] = [];
   const seenVariantIds = new Set<string>();
@@ -192,7 +189,7 @@ export function parseProductForm(form: FormData) {
     related: form.getAll('related').map(String).slice(0, 12),
     leadTime: optionalStr(form, 'leadTime', 80),
     published: bool(form, 'published'),
-    countries: [...countries.filter(isCountry), ...catalogCountries],
+    countries,
     seoTitle: optionalStr(form, 'seoTitle', 70),
     seoDescription: optionalStr(form, 'seoDescription', 170),
   };
