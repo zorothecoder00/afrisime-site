@@ -28,13 +28,36 @@ Toutes les actions sensibles (connexion, changement de statut, publication, supp
 **Commandes** liste toutes les commandes ; filtrez par statut, cherchez par numéro, nom ou téléphone.
 
 - **En attente de paiement** : le client a choisi Mobile Money ou carte et n'a pas encore payé. Dès que le prestataire confirme le paiement, la commande passe seule à **Confirmée**. Sans paiement sous 72 h, elle est annulée automatiquement.
-- **À valider** : le client a choisi un type de prix « à valider » (ex. prix à crédit, voir 5). Il n'a rien payé. Appelez-le pour convenir des conditions (dossier, échéancier…), puis passez la commande en **Confirmée** (ou **Annulée**). Elle n'est ni transmise à l'ERP ni annulée automatiquement tant qu'elle est à valider.
-- **Confirmée** : payée en ligne, payable à la livraison ou validée par l'équipe. Elle est transmise à l'ERP.
+- **À valider** : le client a choisi un type de prix « à valider » (ex. prix à crédit, voir 5). Il n'a rien payé. Appelez-le pour convenir des conditions (dossier, échéancier…), puis passez la commande en **Confirmée** (ou **Annulée**). Elle n'est ni transmise à AfriGes ni annulée automatiquement tant qu'elle est à valider.
+- **Confirmée** : payée en ligne, payable à la livraison ou validée par l'équipe. Si elle est du **Togo**, elle est transmise à **AfriGes** (voir « Commandes et AfriGes » ci-dessous).
 - Faites avancer la commande : **En préparation › Expédiée › Livrée**. À chaque étape, le client est prévenu (e-mail, SMS/WhatsApp selon les prestataires configurés).
 - Une commande peut être **annulée** tant qu'elle n'est pas expédiée. Le client peut lui-même annuler tant que la préparation n'a pas commencé et qu'il n'a pas payé ; une commande déjà payée et annulée doit être remboursée (le journal le signale).
 - La fiche commande montre l'historique, les paiements et les notifications envoyées. « Vérifier auprès du prestataire » relit l'état d'un paiement resté en attente.
-- « Renvoyer à l'ERP » : si l'ERP était indisponible (badge « ERP en attente »). La tâche planifiée de la nuit le fait aussi automatiquement.
+- « Envoyer à AfriGes » : si AfriGes était indisponible (badge « ERP en attente »). La tâche planifiée de la nuit le fait aussi automatiquement.
 - **Exporter** : Rapports › « Exporter les commandes (CSV) » (ouvrable dans Excel).
+
+### Commandes et AfriGes
+
+AfriGes est le logiciel de gestion de l'entreprise (stocks, dépôts, ventes, livraisons). Les commandes en ligne du Togo y sont traitées comme les autres commandes clients.
+
+1. **Envoi** : une commande **confirmée** du Togo part toute seule dans AfriGes. Elle y devient un **bon de commande client** `WEB-<numéro du site>` (ex. `WEB-AFS-20261210-AB12CD`), **à valider**, au dépôt central. Le client est retrouvé par son téléphone, ou créé. La signature du client est remplacée par « Acceptation en ligne des CGV ».
+2. **Dans AfriGes** : l'administrateur ou le responsable du point de vente valide la commande (ou la rejette), puis magasinier et livreur suivent le circuit habituel : bon de sortie, préparation, livraison.
+3. **Retour sur le site** : chaque étape revient toute seule sur la commande du site, et le client est prévenu.
+
+| Dans AfriGes | Sur le site |
+|---|---|
+| Validée | Confirmée |
+| En préparation | En préparation |
+| Livrée (bon de sortie validé, marchandise partie) | Expédiée |
+| Clôturée (réception confirmée) | Livrée |
+| Rejetée ou annulée | Annulée (avec le motif du rejet) |
+
+- **Articles** : chaque article est rattaché au produit AfriGes grâce à la **Réf. AfriGes** de son format (voir 5). Sans référence, il arrive en ligne « hors catalogue » : il faut l'associer à un produit dans AfriGes avant de valider la commande.
+- **Carton** : la quantité est convertie en unités (2 cartons de 12 = 24 unités).
+- **Prix** : ceux payés par le client sur le site ; la remise d'un code promo est répartie sur les articles ; les frais de livraison figurent dans les notes du bon.
+- **Bénin et Ghana** : AfriGes ne gère que le Togo. Ces commandes ne sont pas transmises et se traitent entièrement sur le site (statuts à changer dans la fiche commande).
+- **Commandes anciennes** : seules les commandes passées depuis la mise en service de la liaison partent automatiquement. Une commande plus ancienne peut être envoyée avec « Envoyer à AfriGes » sur sa fiche.
+- Une commande envoyée deux fois n'est jamais créée deux fois dans AfriGes.
 
 ## 3. Suivre les demandes (leads)
 
@@ -43,6 +66,7 @@ Les formulaires du site (devis B2B, fournisseurs, partenaires, contact, réclama
 - Les devis B2B et propositions fournisseurs sont **attribués automatiquement** au commercial le moins chargé ; contacts et réclamations au service client.
 - Faites avancer chaque demande : **Nouveau › Qualifié › Devis envoyé › Négociation › Commande › Clôturé**, avec une note à chaque étape. Le délai de première réponse est mesuré dans Rapports.
 - Les **documents joints** (liste de produits, RCCM, photos d'une réclamation) sont téléchargeables depuis la fiche ; ils ne sont jamais publics.
+- **CRM AfriFlow** : chaque demande est aussi envoyée au CRM. Elle y devient un **contact** (retrouvé par téléphone ou e-mail, sinon créé), une **organisation** si une entreprise est indiquée, une **opportunité** pour les devis B2B, fournisseurs, partenaires et investisseurs, et un **message** reprenant tout le formulaire. Ces fiches sont attribuées au responsable commercial désigné pour le site. Le pays du visiteur est repris. Une demande non envoyée (CRM indisponible) repart avec la tâche de nuit ; la fiche du lead indique si elle est partie.
 
 ## 4. Valider un compte professionnel
 
@@ -53,13 +77,14 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
 **Catalogue › Produits › Nouveau produit** (ou cliquez un produit) :
 
 1. **Identité** : nom, référence (SKU unique), catégorie, marque (facultative), résumé, description.
-2. **Formats et prix** : une ligne par format (Sac 5 kg, Carton de 12…) avec son prix. *Prix barré* = ancien prix affiché barré (promotion). *Prix pro* = prix réservé aux comptes pro validés. Une colonne supplémentaire par **type de prix** (ex. *Prix à crédit*) : laissez-la vide si le format n'est pas proposé à ce prix. L'identifiant du format sert à l'ERP (SKU du format = SKU produit + « - » + identifiant).
+2. **Formats et prix** : une ligne par format (Sac 5 kg, Carton de 12…) avec son prix. *Prix barré* = ancien prix affiché barré (promotion). *Prix pro* = prix réservé aux comptes pro validés. Une colonne supplémentaire par **type de prix** (ex. *Prix à crédit*) : laissez-la vide si le format n'est pas proposé à ce prix. L'identifiant du format sert aux commandes (SKU du format = SKU produit + « - » + identifiant).
+   **Réf. AfriGes** (2ᵉ colonne) : tapez le nom ou le code du produit dans AfriGes et choisissez-le dans la liste proposée (nom, prix, stock). Ce lien permet à AfriGes de mettre à jour le prix et le stock du format, et de reconnaître l'article dans les commandes. Un format sans Réf. AfriGes garde les prix saisis ici et arrive « hors catalogue » dans AfriGes.
    **Unité, carton et gros** : en boutique, le client choisit « À l'unité », « Au carton » ou « En gros » ; les prix affichés et ajoutés au panier suivent ce choix. Pour chaque format :
    Le tableau est large : faites-le défiler vers la droite pour voir les colonnes Carton et Gros.
    - *Unité* : le prix est la colonne « Prix » ; *Qté min / max* = quantités autorisées par commande.
    - *Carton* : prix du carton, nombre d'articles par carton, quantités min / max (en cartons). Prix vide = pas de vente au carton.
    - *Gros* : prix par article, quantités min / max (ex. min 50). Prix vide = pas de vente en gros.
-   Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites. Pour l'ERP, le SKU d'une ligne carton ou gros se termine par « -CARTON » ou « -GROS ».
+   Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites. Dans les commandes, le SKU d'une ligne carton ou gros se termine par « -CARTON » ou « -GROS ».
    Côté client : en mode Carton ou Gros, la fiche produit affiche « le carton de 12 » ou « prix de gros, par article » ; les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un produit sans prix dans le mode choisi affiche « Pas de vente au carton » (ou « en gros »).
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
 4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (Togo, Bénin, Ghana : au moins un).
@@ -80,7 +105,16 @@ Les modifications sont visibles sur le site **en moins d'une minute** (photos co
 
 Les montants se saisissent ensuite dans chaque produit (colonne du type dans *Formats et prix*). Sur la fiche produit, le client voit les prix des types qui lui sont ouverts. À la commande, il choisit le type de prix si **tous** les articles de son panier ont ce prix ; le total est recalculé par le serveur. Le type choisi figure sur la commande, dans les e-mails et dans l'export CSV. Supprimer un type retire ses prix du site (les commandes passées gardent son nom).
 
-Si l'ERP est branché, il met à jour prix, statuts et stocks tout seul (webhook catalogue).
+**Ce qu'AfriGes met à jour** (chaque jour à 5 h 15, pour les formats qui ont une Réf. AfriGes) :
+
+| Mis à jour par AfriGes | Toujours saisi ici, par l'équipe du site |
+|---|---|
+| Prix à l'unité (colonne « Prix ») du Togo | Prix barré, prix pro, types de prix (crédit…) |
+| Stock du format (stock du dépôt central) ; le stock du produit est la somme de ses formats | Vente au carton et en gros : prix, articles par carton |
+| Produit « temporairement indisponible » à stock 0, de nouveau disponible au retour du stock | Quantités min / max |
+| | Prix du Bénin et du Ghana |
+
+Une modification du prix à l'unité faite ici est donc remplacée le lendemain par celui d'AfriGes : changez-le dans AfriGes. Quand le prix à l'unité change, vérifiez que les prix au carton et en gros restent cohérents. Le prix barré ou le prix pro qui ne serait plus cohérent avec le nouveau prix est retiré automatiquement.
 
 ### Pays : Togo, Bénin, Ghana
 
@@ -91,7 +125,7 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
   - *Bénin* (FCFA) : facultatif ; sans prix saisi, ce sont ceux du Togo.
   - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
   - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
-- **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵), transmis à l'ERP.
+- **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵). Seules les commandes du Togo sont transmises à AfriGes (voir 2).
 - **Codes promo** : chaque code a sa monnaie et ses pays (voir 6. Promotions).
 - **Textes, articles et campagnes** : communs à tous les pays.
 - **Équipe rattachée à ses pays** : dans **Clients & équipe**, chaque membre de l'équipe a des cases *Pays* (à la création ou sur sa ligne) ; aucune cochée = tous les pays. Il ne voit alors que les **commandes**, **leads**, **clients**, **paniers abandonnés** et **chiffres** de ses pays ; une fiche d'un autre pays lui est refusée. Le super administrateur voit toujours tous les pays. Changer les pays d'un compte ferme ses sessions.
@@ -148,11 +182,21 @@ Dans la zone, la mise en forme apparaît sous forme de petits repères (`**gras*
 - **Identité et coordonnées** (super administrateur) : téléphone, WhatsApp, e-mail, adresse, horaires, réseaux sociaux, message du bandeau.
 - **Livraison et paiement**, un onglet par pays (Togo, Bénin, Ghana) : zones, frais, délais, seuil de livraison offerte (dans la monnaie du pays ; 0 = jamais), moyens de paiement. Le Bénin et le Ghana démarrent avec le seul retrait au dépôt : ajoutez leurs zones avant d'y vendre.
 - **Moyens de paiement** : activer ou désactiver le paiement à la livraison, Mobile Money, carte. Au **Ghana**, seul le paiement à la livraison est proposé (FedaPay ne traite que le FCFA). Tant que la clé FedaPay n'est pas configurée, Mobile Money et carte sont masqués à la commande même s'ils sont actifs : seul le paiement à la livraison est proposé.
-- **Intégrations** : état des branchements (paiement, e-mails, SMS, ERP, CRM). Ils se règlent sur l'hébergeur par l'équipe technique (docs/deploiement.md).
+- **Intégrations** : état des branchements (paiement, e-mails, SMS, ERP AfriGes, CRM AfriFlow). Ils se règlent sur l'hébergeur par l'équipe technique (docs/deploiement.md).
 
 ## 10. Rapports
 
 Ventes, panier moyen, meilleures ventes, **paniers abandonnés** (clients à relancer), leads par type et par étape, **temps de première réponse**, recherches les plus fréquentes et **recherches sans résultat** (produits demandés absents du catalogue). Trafic et sources : dans l'outil d'analytics (Google Analytics via Tag Manager).
+
+### Liaisons AfriGes et CRM
+
+**Liaisons AfriGes & CRM** (menu, sous Rapports) suit en un seul écran ce que deviennent les commandes et les demandes du site, sur 7, 30 ou 90 jours :
+
+- **Sur le site** : commandes du Togo confirmées, dont transmises à AfriGes et en attente ; demandes reçues, dont envoyées au CRM ; **formats reliés à AfriGes** (ex. « 12 / 39 ») ; produits reliés en rupture ; date de la dernière mise à jour du catalogue par AfriGes. Chaque carte mène à la liste concernée.
+- **Dans AfriGes** : commandes en ligne par statut et montant (à valider, validées, en préparation, expédiées, livrées, rejetées, annulées), délai moyen de validation, articles sans Réf. AfriGes à associer, et la liste des commandes **en attente de validation** avec leur temps d'attente.
+- **Dans le CRM** : nouveaux contacts venus du site, opportunités par étape (nouvelle, qualification, proposition, négociation, gagnée, perdue) et montant, part des opportunités traitées, et celles **pas encore traitées**.
+
+Si AfriGes ou le CRM ne répond pas, son bloc l'indique et le reste de l'écran s'affiche. À surveiller chaque semaine : les formats sans Réf. AfriGes, les commandes qui attendent leur validation, et les opportunités non traitées.
 
 ## 11. Bonnes pratiques de sécurité
 
