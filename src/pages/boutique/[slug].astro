@@ -230,6 +230,27 @@ for (const f of p.features) {
         </div>
       </div>
       <p class="mt-2 text-center text-xs text-muted">Photo non contractuelle</p>
+      {
+        p.images.some((i) => i.credit) && (
+          <p class="mt-1 text-center text-[11px] text-muted">
+            Crédit photo :{' '}
+            {p.images
+              .filter((i) => i.credit)
+              .map((i, n) => (
+                <>
+                  {n > 0 && ' · '}
+                  {i.creditUrl ? (
+                    <a href={i.creditUrl} target="_blank" rel="noopener nofollow" class="underline hover:text-ink">
+                      {i.credit}
+                    </a>
+                  ) : (
+                    i.credit
+                  )}
+                </>
+              ))}
+          </p>
+        )
+      }
 
       <dialog class="m-auto max-h-[92vh] max-w-[92vw] rounded-2xl bg-white p-0 backdrop:bg-black/70" data-zoom-dialog aria-label="Photo agrandie">
         <form method="dialog" class="absolute right-2 top-2">

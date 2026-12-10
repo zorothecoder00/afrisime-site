@@ -423,6 +423,10 @@ export const media = pgTable(
     width: integer('width'),
     height: integer('height'),
     alt: text('alt').notNull().default(''),
+    /** Auteur et licence d'une photo reprise d'une banque libre (Wikimedia Commons), affichés sous la photo. */
+    credit: text('credit'),
+    /** Page d'origine de la photo (licence, auteur). */
+    creditUrl: text('credit_url'),
     data: bytea('data').notNull(),
     /** Miniature WebP (images uniquement). */
     thumb: bytea('thumb'),

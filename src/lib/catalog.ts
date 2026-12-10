@@ -8,7 +8,7 @@ import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
 import { allOffers, grosTiers, offerFor, type Offer, type SaleMode } from './sale-modes';
 import { ratingSummaries, type RatingSummary } from './reviews';
 
-export type ImageRef = { id: string; alt: string; width: number | null; height: number | null };
+export type ImageRef = { id: string; alt: string; width: number | null; height: number | null; credit?: string | null; creditUrl?: string | null };
 
 export type Category = {
   id: string;
@@ -68,7 +68,7 @@ export type Product = {
 async function loadImages(ids: string[]) {
   if (!ids.length) return new Map<string, ImageRef>();
   const rows = await db
-    .select({ id: media.id, alt: media.alt, width: media.width, height: media.height })
+    .select({ id: media.id, alt: media.alt, width: media.width, height: media.height, credit: media.credit, creditUrl: media.creditUrl })
     .from(media)
     .where(and(inArray(media.id, ids), eq(media.private, false)));
   return new Map(rows.map((r) => [r.id, r]));
