@@ -14,6 +14,7 @@ import { db } from '../../../../lib/db';
 import { BADGE_LABELS, STATUS_LABELS } from '../../../../lib/format';
 import { existingImageIds, imageUrl, storeUpload, uploadedImageIds, UploadError } from '../../../../lib/media';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry } from '../../../../lib/countries';
+import { AFRICA_REGIONS, AFRICAN_COUNTRIES } from '../../../../lib/africa';
 import { amountInput, CURRENCY_LABEL } from '../../../../lib/format';
 import { listPriceTypes } from '../../../../lib/price-types';
 import { addRedirect } from '../../../../lib/redirects';
@@ -101,6 +102,8 @@ const priceTypes = await listPriceTypes();
 const imageMeta = new Map(all.flatMap((p) => p.data.images).map((i) => [i.id, i]));
 // Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis), affichés si le pays est coché.
 const saleCountries = (draft.countries?.length ? draft.countries : ['TG']).filter(isCountry);
+// Autres pays d'Afrique où le produit est disponible (catalogue), hors pays de vente.
+const catalogSelected = (draft.countries ?? []).filter((c) => !isCountry(c));
 const countryFields = [
   { key: 'price', name: 'price', label: "Prix d'un article" },
   { key: 'compareAtPrice', name: 'compare', label: 'Prix barré' },
@@ -366,6 +369,20 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
             <span class="hint block">Prix du Bénin et du Ghana : colonnes du tableau des formats (Bénin facultatif, prix du Togo à défaut ; Ghana en cedis, obligatoire).</span>
             {errors.countries && <p class="field-error">{errors.countries}</p>}
           </fieldset>
+          <details class="rounded-lg border border-line bg-white/60 p-3" open={catalogSelected.length > 0}>
+            <summary class="cursor-pointer text-sm font-semibold">Disponibilité catalogue : {catalogSelected.length} autre{catalogSelected.length > 1 ? 's' : ''} pays d'Afrique</summary>
+            <p class="hint mt-1">Pays du catalogue où ce produit est disponible, pas encore ouverts à la vente en ligne (pas de boutique, de prix ni de livraison).</p>
+            {AFRICA_REGIONS.map((region) => (
+              <fieldset class="mt-2">
+                <legend class="text-xs font-bold uppercase tracking-wide text-muted">{region}</legend>
+                <div class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                  {AFRICAN_COUNTRIES.filter((c) => c.region === region && !isCountry(c.code)).map((c) => (
+                    <label class="flex items-center gap-1.5"><input type="checkbox" name="catalogCountries" value={c.code} checked={catalogSelected.includes(c.code)} class="size-4 accent-brand-700" />{c.name}</label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </details>
           <label class="block">
             <span class="label">Statut</span>
             <select name="status" class="input">

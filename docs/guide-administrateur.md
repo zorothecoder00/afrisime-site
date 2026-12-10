@@ -154,6 +154,16 @@ La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Tog
 - **Tableau de bord et Rapports** : montants séparés par monnaie (« 12 500 FCFA · 50,00 GH₵ ») ; meilleures ventes, ventes par jour et paniers abandonnés dans la monnaie du pays. L'export CSV des commandes a les colonnes *Pays* et *Monnaie* (cedis avec deux décimales).
 - **Leads et clients** : le pays du visiteur est enregistré avec chaque demande et chaque compte créé (drapeau du pays dans les listes). Les leads sont attribués automatiquement à un membre de l'équipe rattaché à leur pays (ou à tous les pays).
 
+### Catalogue des 54 pays d'Afrique
+
+Le catalogue AfriSime couvre les **54 pays d'Afrique** (produits locaux, spécialités nationales et produits importés). Chaque produit garde la liste des pays où il est disponible :
+
+- **Pays de vente** (Togo, Bénin, Ghana) : la boutique en ligne y vend le produit, avec ses prix, sa livraison et son paiement.
+- **Disponibilité catalogue** (fiche produit, carte Publication, rubrique repliable « Disponibilité catalogue ») : les **51 autres pays**, rangés par région, où le produit est disponible mais pas encore vendu en ligne (ni boutique, ni prix, ni livraison). Un produit peut n'être disponible que dans ces pays.
+- **Catalogue › Produits** : filtre **Pays** (54 pays par région) et nombre de pays de chaque produit ; 50 produits par page.
+- Les produits repris du catalogue PDF arrivent **masqués** et **« Sur devis »**, avec un format « Format à préciser » à 0 FCFA. Pour en vendre un : renseignez ses formats et ses prix (ou sa Réf. AfriGes), cochez ses pays de vente, choisissez le statut, puis cochez « Visible sur le site ». Leurs caractéristiques reprennent le catalogue : conditionnements courants, usage ou principaux pays fournisseurs, et « Spécialité de » pour les spécialités nationales.
+- Ouvrir un nouveau pays à la vente (monnaie, livraison, paiement) est un chantier technique à part.
+
 ## 6. Promotions
 
 - **Codes promo** : pourcentage ou montant, remise maximum, achat minimum, dates, nombre d'utilisations. Le code est vérifié par le serveur au panier et à la commande.

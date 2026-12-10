@@ -9,6 +9,8 @@ import { formatPrice, STATUS_LABELS } from '../../../lib/format';
 import { imageUrl } from '../../../lib/media';
 import { can } from '../../../lib/roles';
 import { searchScore } from '../../../lib/search';
+import Pagination from '../../../components/admin/Pagination.astro';
+import { AFRICA_REGIONS, AFRICAN_COUNTRIES, africanCountryName } from '../../../lib/africa';
 
 const me = Astro.locals.user!;
 const denied = deny(me, { catalog: ['read'] });
@@ -19,6 +21,10 @@ const q = Astro.url.searchParams.get('q') ?? '';
 const categorie = Astro.url.searchParams.get('categorie') ?? '';
 const statut = Astro.url.searchParams.get('statut') ?? '';
 const visibilite = Astro.url.searchParams.get('visibilite') ?? '';
+// Pays (de vente ou du catalogue des 54 pays) où le produit est disponible.
+const pays = Astro.url.searchParams.get('pays') ?? '';
+const PAGE_SIZE = 50;
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
 
 const { products, categories, categoryOf, brandOf } = await getCatalog({ includeUnpublished: true });
 // Un rayon principal inclut ses sous-catégories.
@@ -27,8 +33,10 @@ const list = products
   .map((p) => ({ p, score: q ? searchScore(q, `${p.data.name} ${p.data.sku} ${brandOf(p).data.name}`) : 1 }))
   .filter(({ p, score }) => score > 0 && (!categorie || family.includes(p.data.category.id)) && (!statut || p.data.status === statut))
   .filter(({ p }) => !visibilite || (visibilite === 'publie') === p.data.published)
+  .filter(({ p }) => !pays || p.data.availability.includes(pays))
   .sort((a, b) => b.score - a.score || a.p.data.name.localeCompare(b.p.data.name))
   .map(({ p }) => p);
+const pageRows = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 const ok = Astro.url.searchParams.get('ok');
 ---
 
@@ -61,12 +69,23 @@ const ok = Astro.url.searchParams.get('ok');
           <option value="masque" selected={visibilite === 'masque'}>Masqués</option>
         </select>
       </label>
+      <label class="block">
+        <span class="label">Pays</span>
+        <select name="pays" class="input !py-2">
+          <option value="">Tous</option>
+          {AFRICA_REGIONS.map((region) => (
+            <optgroup label={region}>
+              {AFRICAN_COUNTRIES.filter((c) => c.region === region).map((c) => <option value={c.code} selected={c.code === pays}>{c.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <button class="btn btn-secondary btn-sm">Filtrer</button>
     </form>
     {canEdit && <a href="/admin/catalogue/produits/nouveau" class="btn btn-primary btn-sm">+ Nouveau produit</a>}
   </div>
 
-  <p class="mt-4 text-sm text-muted">{list.length} produit{list.length > 1 ? 's' : ''}</p>
+  <p class="mt-4 text-sm text-muted">{list.length} produit{list.length > 1 ? 's' : ''}{pays && ` disponible${list.length > 1 ? 's' : ''} : ${africanCountryName(pays)}`}</p>
   <div class:list={['card mt-2 overflow-x-auto', cardTint(0)]}>
     <table class="w-full min-w-[760px] text-left text-sm">
       <thead class="border-b border-line bg-canvas text-muted">
@@ -80,7 +99,7 @@ const ok = Astro.url.searchParams.get('ok');
       </thead>
       <tbody class="divide-y divide-line">
         {
-          list.map((p) => (
+          pageRows.map((p) => (
             <tr class="hover:bg-brand-50">
               <td class="px-4 py-3">
                 <div class="flex items-center gap-3">
@@ -91,7 +110,7 @@ const ok = Astro.url.searchParams.get('ok');
                   )}
                   <span>
                     <a href={`/admin/catalogue/produits/${p.id}`} class="font-semibold text-brand-800 underline">{p.data.name}</a>
-                    <span class="block text-muted">{p.data.sku} · {brandOf(p).data.name}</span>
+                    <span class="block text-muted">{p.data.sku} · {brandOf(p).data.name} · {p.data.availability.length} pays</span>
                   </span>
                   {!p.data.published && <span class="badge badge-rupture">Masqué</span>}
                 </div>
@@ -106,4 +125,5 @@ const ok = Astro.url.searchParams.get('ok');
       </tbody>
     </table>
   </div>
+  <Pagination total={list.length} page={page} pageSize={PAGE_SIZE} />
 </AdminLayout>

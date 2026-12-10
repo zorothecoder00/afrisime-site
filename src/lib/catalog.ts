@@ -55,6 +55,8 @@ export type Product = {
     sold: number;
     /** Note moyenne et nombre d'avis publiés (null : pas encore d'avis). */
     rating: RatingSummary | null;
+    /** Tous les pays où le produit est disponible (pays de vente et autres pays du catalogue, codes ISO). */
+    availability: string[];
     published: boolean;
     seoTitle: string | null;
     seoDescription: string | null;
@@ -143,6 +145,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
       countries: (p.countries ?? [DEFAULT_COUNTRY]).filter(isCountry),
+      availability: p.countries ?? [DEFAULT_COUNTRY],
     },
   }));
   return { products: productList, categories: categoryList, brands: brandList };
