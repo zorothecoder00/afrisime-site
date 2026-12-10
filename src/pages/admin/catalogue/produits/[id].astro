@@ -92,28 +92,48 @@ const { products: all, categories, brands } = await getCatalog({ includeUnpublis
 // Une colonne par type de prix (Catalogue › Types de prix), y compris les types désactivés pour ne pas perdre leurs prix.
 const priceTypes = await listPriceTypes();
 const imageMeta = new Map(all.flatMap((p) => p.data.images).map((i) => [i.id, i]));
-// Colonnes Unité / Carton / Gros du tableau des formats (lues par parseProductForm).
-const saleFields: { mode: 'unite' | 'carton' | 'gros'; key: 'price' | 'units' | 'min' | 'max'; name: string; label: string; first?: boolean }[] = [
-  { mode: 'unite', key: 'min', name: 'unite_min', label: 'Unité : quantité min', first: true },
-  { mode: 'unite', key: 'max', name: 'unite_max', label: 'Unité : quantité max' },
-  { mode: 'carton', key: 'price', name: 'carton_price', label: 'Prix du carton', first: true },
-  { mode: 'carton', key: 'units', name: 'carton_units', label: 'Articles par carton' },
-  { mode: 'carton', key: 'min', name: 'carton_min', label: 'Carton : quantité min' },
-  { mode: 'carton', key: 'max', name: 'carton_max', label: 'Carton : quantité max' },
-  { mode: 'gros', key: 'price', name: 'gros_price', label: 'Prix de gros par article', first: true },
-  { mode: 'gros', key: 'min', name: 'gros_min', label: 'Gros : quantité min' },
-  { mode: 'gros', key: 'max', name: 'gros_max', label: 'Gros : quantité max' },
+// Blocs Unité / Carton / Gros de chaque format (champs lus par parseProductForm).
+type SaleKey = 'price' | 'units' | 'min' | 'max';
+const saleGroups: { mode: 'unite' | 'carton' | 'gros'; title: string; hint: string; fields: { key: SaleKey; name: string; label: string }[] }[] = [
+  {
+    mode: 'unite',
+    title: "Vente à l'unité",
+    hint: 'Quantités autorisées par commande, en articles. Vide : de 1 à 999.',
+    fields: [
+      { key: 'min', name: 'unite_min', label: 'Quantité minimum (articles)' },
+      { key: 'max', name: 'unite_max', label: 'Quantité maximum (articles)' },
+    ],
+  },
+  {
+    mode: 'carton',
+    title: 'Vente au carton (facultatif)',
+    hint: 'Prix vide : ce format ne se vend pas au carton. Les quantités se comptent en cartons.',
+    fields: [
+      { key: 'price', name: 'carton_price', label: "Prix d'un carton (FCFA)" },
+      { key: 'units', name: 'carton_units', label: "Nombre d'articles dans un carton" },
+      { key: 'min', name: 'carton_min', label: 'Cartons minimum par commande' },
+      { key: 'max', name: 'carton_max', label: 'Cartons maximum par commande' },
+    ],
+  },
+  {
+    mode: 'gros',
+    title: 'Vente en gros (facultatif)',
+    hint: "Prix vide : pas de vente en gros. Le client paie ce prix pour chaque article ; les quantités se comptent en articles (ex. à partir de 50).",
+    fields: [
+      { key: 'price', name: 'gros_price', label: 'Prix de gros, par article (FCFA)' },
+      { key: 'min', name: 'gros_min', label: 'Quantité minimum (articles)' },
+      { key: 'max', name: 'gros_max', label: 'Quantité maximum (articles)' },
+    ],
+  },
 ];
-// Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis) dans des colonnes affichées si le pays est coché.
+// Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis), affichés si le pays est coché.
 const saleCountries = (draft.countries?.length ? draft.countries : ['TG']).filter(isCountry);
-const countryFields = (['BJ', 'GH'] as const).flatMap((country) =>
-  [
-    { key: 'price', name: 'price', label: 'Prix' },
-    { key: 'compareAtPrice', name: 'compare', label: 'Prix barré' },
-    { key: 'cartonPrice', name: 'carton', label: 'Prix carton' },
-    { key: 'grosPrice', name: 'gros', label: 'Prix de gros' },
-  ].map((f, i) => ({ ...f, country, first: i === 0, input: `${country.toLowerCase()}_${f.name}` })),
-);
+const countryFields = [
+  { key: 'price', name: 'price', label: "Prix d'un article" },
+  { key: 'compareAtPrice', name: 'compare', label: 'Prix barré' },
+  { key: 'cartonPrice', name: 'carton', label: "Prix d'un carton" },
+  { key: 'grosPrice', name: 'gros', label: 'Prix de gros, par article' },
+];
 const countryValue = (v: (typeof variants)[number], country: 'BJ' | 'GH', key: string) =>
   amountInput((v.byCountry?.[country] as Record<string, number> | undefined)?.[key], currencyOf(country));
 const variants = draft.variants?.length ? draft.variants : [{ id: '', label: '', price: 0, unit: 'unité', weightKg: 0 }];
@@ -164,64 +184,75 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
         </section>
 
         <section class:list={['card p-5', cardTint(1)]}>
-          <h2 class="text-lg">Formats et prix (FCFA)</h2>
+          <h2 class="text-lg">Formats et prix</h2>
           <p class="hint">
-            <strong>Réf. AfriGes</strong> : tapez le nom ou le code du produit AfriGes et choisissez-le dans la liste. AfriGes met alors à jour chaque jour
-            le prix à l'unité et le stock de ce format ; tout le reste (prix barré, prix pro, types de prix, carton, gros, quantités min / max, Bénin, Ghana)
-            reste saisi ici. Vérifiez le prix du carton et du gros quand le prix à l'unité change.
-            Prix : prix à l'unité. Prix barré : ancien prix affiché barré (promotion). Prix pro : réservé aux comptes professionnels validés.
-            <strong>Unité, carton et gros</strong> : le client choisit en boutique comment il achète. Carton : prix du carton et nombre d'articles dedans.
-            Gros : prix par article. Laissez le prix vide si le format n'est pas vendu au carton ou en gros. Min / max : quantités autorisées par commande
-            (en cartons pour le carton), vides = 1 à 999.
-            {priceTypes.length > 0 ? ' Colonnes suivantes : un prix par type de prix (vide = ce format n’est pas proposé à ce prix).' : ''}
+            Un <strong>format</strong> = une façon de vendre ce produit, avec son propre prix (ex. pour du riz : « Sac 5 kg », « Sac 25 kg », « Sac 50 kg »).
+            Le client choisit le format sur la fiche du produit. Ajoutez autant de formats que nécessaire ; chacun a son bloc ci-dessous.
             {canEdit && <> Types de prix : <a href="/admin/catalogue/types-de-prix" class="font-semibold underline">Catalogue › Types de prix</a>.</>}
           </p>
-          <div class="mt-3 overflow-x-auto">
-            <table class="w-full text-sm" style={`min-width:${1610 + priceTypes.length * 120}px`}>
-              <thead class="text-left text-muted">
-                <tr class="text-xs uppercase tracking-wide">
-                  <th colspan={6 + priceTypes.length}></th>
-                  <th colspan="2" class="border-l border-line p-1 text-brand-700">Unité</th>
-                  <th colspan="4" class="border-l border-line p-1 text-brand-700">Carton</th>
-                  <th colspan="3" class="border-l border-line p-1 text-brand-700">Gros</th>
-                  {(['BJ', 'GH'] as const).map((c) => (
-                    <th colspan="4" class="border-l border-line p-1 text-brand-700" data-country-col={c}>{COUNTRIES[c].name} ({CURRENCY_LABEL[currencyOf(c)]})</th>
-                  ))}
-                  <th colspan="3" class="border-l border-line"></th>
-                </tr>
-                <tr><th class="p-1">Libellé</th><th class="p-1">Identifiant</th><th class="p-1">Réf. AfriGes</th><th class="p-1">Prix</th><th class="p-1">Prix barré</th><th class="p-1">Prix pro</th>{priceTypes.map((t) => <th class="p-1">{t.label}{!t.active && <span class="font-normal"> (désactivé)</span>}</th>)}<th class="border-l border-line p-1">Qté min</th><th class="p-1">Qté max</th><th class="border-l border-line p-1">Prix carton</th><th class="p-1">Articles / carton</th><th class="p-1">Min</th><th class="p-1">Max</th><th class="border-l border-line p-1">Prix / article</th><th class="p-1">Qté min</th><th class="p-1">Qté max</th>{countryFields.map((f) => <th class:list={['p-1', f.first && 'border-l border-line']} data-country-col={f.country}>{f.label}</th>)}<th class="border-l border-line p-1">Unité</th><th class="p-1">Poids (kg)</th><th></th></tr>
-              </thead>
-              <tbody data-rows="variants">
-                {variants.map((v, i) => (
-                  <tr data-row>
-                    <td class="min-w-40 p-1"><input name={`variants[${i}][label]`} value={v.label} class="input !py-2" placeholder="Sac 25 kg" /></td>
-                    <td class="p-1"><input name={`variants[${i}][id]`} value={v.id} class="input !py-2" placeholder="25kg" /></td>
-                    <td class="min-w-32 p-1"><input name={`variants[${i}][erpRef]`} value={v.erpRef ?? ''} list="afriges-produits" autocomplete="off" data-erp-ref class="input !py-2" placeholder="PRD-000001" aria-label={`Référence AfriGes — ${v.label || 'nouveau format'}`} /></td>
-                    <td class="p-1"><input name={`variants[${i}][price]`} value={v.price || ''} inputmode="numeric" class="input !py-2" /></td>
-                    <td class="p-1"><input name={`variants[${i}][compareAtPrice]`} value={v.compareAtPrice ?? ''} inputmode="numeric" class="input !py-2" /></td>
-                    <td class="p-1"><input name={`variants[${i}][proPrice]`} value={v.proPrice ?? ''} inputmode="numeric" class="input !py-2" /></td>
+          <div class="mt-4 space-y-4" data-rows="variants">
+            {variants.map((v, i) => (
+              <article class="rounded-xl border border-line bg-white/70 p-4" data-row>
+                <div class="flex items-center justify-between gap-3">
+                  <h3 class="text-base font-bold text-brand-900">Format <span data-format-num>{i + 1}</span></h3>
+                  <button type="button" class="btn btn-ghost btn-sm text-danger" data-remove-row>Retirer ce format</button>
+                </div>
+
+                <fieldset class="mt-3">
+                  <legend class="text-sm font-semibold text-brand-700">Le format</legend>
+                  <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <label class="block lg:col-span-2"><span class="label">Nom affiché au client</span><input name={`variants[${i}][label]`} value={v.label} class="input" placeholder="Sac 25 kg" /></label>
+                    <label class="block"><span class="label">Identifiant <span class="font-normal text-muted">(court, sans espace)</span></span><input name={`variants[${i}][id]`} value={v.id} class="input" placeholder="25kg" /></label>
+                    <label class="block"><span class="label">Conditionnement <span class="font-normal text-muted">(sac, bouteille…)</span></span><input name={`variants[${i}][unit]`} value={v.unit} class="input" placeholder="sac" /></label>
+                    <label class="block"><span class="label">Poids d'un article (kg)</span><input name={`variants[${i}][weightKg]`} value={v.weightKg || ''} inputmode="decimal" class="input" placeholder="25" /></label>
+                  </div>
+                  <label class="mt-3 block max-w-md"><span class="label">Réf. AfriGes <span class="font-normal text-muted">(tapez le nom ou le code du produit)</span></span><input name={`variants[${i}][erpRef]`} value={v.erpRef ?? ''} list="afriges-produits" autocomplete="off" data-erp-ref class="input" placeholder="PRD-000001" /></label>
+                </fieldset>
+
+                <fieldset class="mt-4">
+                  <legend class="text-sm font-semibold text-brand-700">Prix au Togo, pour un article (FCFA)</legend>
+                  <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label class="block"><span class="label">Prix</span><input name={`variants[${i}][price]`} value={v.price || ''} inputmode="numeric" class="input" /></label>
+                    <label class="block"><span class="label">Prix barré <span class="font-normal text-muted">(promotion)</span></span><input name={`variants[${i}][compareAtPrice]`} value={v.compareAtPrice ?? ''} inputmode="numeric" class="input" /></label>
+                    <label class="block"><span class="label">Prix pro <span class="font-normal text-muted">(comptes pro validés)</span></span><input name={`variants[${i}][proPrice]`} value={v.proPrice ?? ''} inputmode="numeric" class="input" /></label>
                     {priceTypes.map((t) => (
-                      <td class="p-1"><input name={`variants[${i}][tp_${t.id}]`} value={v.prices?.[t.id] ?? ''} inputmode="numeric" class="input !py-2" aria-label={`${t.label} — ${v.label || 'nouveau format'}`} /></td>
+                      <label class="block"><span class="label">{t.label}{!t.active && <span class="font-normal text-muted"> (désactivé)</span>}</span><input name={`variants[${i}][tp_${t.id}]`} value={v.prices?.[t.id] ?? ''} inputmode="numeric" class="input" /></label>
                     ))}
-                    {saleFields.map((f) => (
-                      <td class:list={['p-1', f.first && 'border-l border-line']}>
-                        <input name={`variants[${i}][${f.name}]`} value={v.sale?.[f.mode]?.[f.key] ?? ''} inputmode="numeric" class="input !py-2" aria-label={`${f.label} — ${v.label || 'nouveau format'}`} />
-                      </td>
-                    ))}
-                    {countryFields.map((f) => (
-                      <td class:list={['min-w-24 p-1', f.first && 'border-l border-line']} data-country-col={f.country}>
-                        <input name={`variants[${i}][${f.input}]`} value={countryValue(v, f.country, f.key)} inputmode="decimal" class="input !py-2" aria-label={`${COUNTRIES[f.country].name} : ${f.label} — ${v.label || 'nouveau format'}`} />
-                      </td>
-                    ))}
-                    <td class="min-w-24 border-l border-line p-1"><input name={`variants[${i}][unit]`} value={v.unit} class="input !py-2" placeholder="sac" /></td>
-                    <td class="min-w-20 p-1"><input name={`variants[${i}][weightKg]`} value={v.weightKg || ''} inputmode="decimal" class="input !py-2" /></td>
-                    <td class="p-1"><button type="button" class="btn btn-ghost btn-sm text-danger" data-remove-row aria-label="Retirer ce format">✕</button></td>
-                  </tr>
+                  </div>
+                </fieldset>
+
+                <div class="mt-4 grid gap-4 lg:grid-cols-3">
+                  {saleGroups.map((g) => (
+                    <fieldset class="rounded-lg border border-line p-3">
+                      <legend class="px-1 text-sm font-semibold text-brand-700">{g.title}</legend>
+                      <p class="text-xs text-muted">{g.hint}</p>
+                      <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                        {g.fields.map((f) => (
+                          <label class="block"><span class="label text-xs">{f.label}</span><input name={`variants[${i}][${f.name}]`} value={v.sale?.[g.mode]?.[f.key] ?? ''} inputmode="numeric" class="input" /></label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+
+                {(['BJ', 'GH'] as const).map((c) => (
+                  <fieldset class="mt-4" data-country-col={c}>
+                    <legend class="text-sm font-semibold text-brand-700">Prix au {COUNTRIES[c].name} ({CURRENCY_LABEL[currencyOf(c)]}){c === 'BJ' ? ' — facultatif : sans prix, ceux du Togo' : ' — obligatoire pour y vendre ce format'}</legend>
+                    <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {countryFields.map((f) => (
+                        <label class="block"><span class="label">{f.label}</span><input name={`variants[${i}][${c.toLowerCase()}_${f.name}]`} value={countryValue(v, c, f.key)} inputmode="decimal" class="input" /></label>
+                      ))}
+                    </div>
+                  </fieldset>
                 ))}
-              </tbody>
-            </table>
+              </article>
+            ))}
           </div>
           <button type="button" class="btn btn-secondary btn-sm mt-3" data-add-row="variants">+ Ajouter un format</button>
+          <p class="hint mt-3">
+            <strong>Réf. AfriGes</strong> : AfriGes met alors à jour chaque jour le prix d'un article au Togo et le stock de ce format. Tout le reste (prix barré, prix pro,
+            types de prix, carton, gros, quantités, Bénin, Ghana) reste saisi ici : vérifiez le prix du carton et du gros quand le prix d'un article change.
+          </p>
           <datalist id="afriges-produits"></datalist>
         </section>
 
@@ -369,5 +400,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
   toggles.forEach((t) => t.addEventListener('change', showCountryColumns));
   // Une ligne de format ajoutée reprend l'état des colonnes.
   document.querySelector('[data-add-row="variants"]')?.addEventListener('click', () => setTimeout(showCountryColumns));
+  // Numéro affiché de chaque format (« Format 1, 2… ») après un ajout ou un retrait.
+  const formatList = document.querySelector<HTMLElement>('[data-rows="variants"]');
+  if (formatList)
+    new MutationObserver(() => formatList.querySelectorAll('[data-format-num]').forEach((el, i) => (el.textContent = String(i + 1)))).observe(formatList, { childList: true });
   showCountryColumns();
 </script>
