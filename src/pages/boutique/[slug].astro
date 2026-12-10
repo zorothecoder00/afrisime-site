@@ -787,7 +787,12 @@ for (const f of p.features) {
         tile.title = t.perUnit > 1 ? `${t.unit} de ${t.perUnit} pièces, soit ${formatPrice(Math.round(t.price / t.perUnit))} la pièce` : '';
         tile.append(Object.assign(document.createElement('span'), { className: 'block text-2xl font-extrabold leading-tight text-ink', textContent: formatPrice(t.price) }));
         if (before > t.price) tile.append(Object.assign(document.createElement('s'), { className: 'block text-sm text-muted', textContent: formatPrice(before) }));
-        tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm text-muted', textContent: range + (t.perUnit > 1 ? ` (×${t.perUnit})` : '') }));
+        tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm text-muted', textContent: range }));
+        // Unité de plusieurs pièces (carton de 24…) : la même plage, calculée en pièces.
+        if (t.perUnit > 1) {
+          const pieces = to ? `${t.min * t.perUnit}-${to * t.perUnit} pièces` : `≥${t.min * t.perUnit} pièces`;
+          tile.append(Object.assign(document.createElement('span'), { className: 'block text-xs text-muted', textContent: `soit ${pieces} (${t.perUnit} par ${t.unit})` }));
+        }
         if (t.equivalent) tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm font-semibold text-brand-700', textContent: t.equivalent }));
         return tile;
       }),
