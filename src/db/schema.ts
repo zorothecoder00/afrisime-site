@@ -352,6 +352,10 @@ export type ProductVariant = {
   byCountry?: Partial<Record<'BJ' | 'GH', { price: number; compareAtPrice?: number; cartonPrice?: number; grosPrice?: number }>>;
   unit: string;
   weightKg: number;
+  /** Référence du produit dans AfriGes (codeProduit « PRD-000001 » ou référence interne) : prix et stock synchronisés. */
+  erpRef?: string;
+  /** Stock de ce format communiqué par AfriGes (le stock du produit en est la somme). */
+  stock?: number;
 };
 export type ProductFeature = { label: string; value: string };
 

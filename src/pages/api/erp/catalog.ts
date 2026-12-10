@@ -4,11 +4,15 @@
 //   Authorization: Bearer <ERP_WEBHOOK_SECRET>
 //   { "items": [
 //       { "sku": "AFS-CER-001", "status": "disponible", "stock": 120 },
-//       { "sku": "AFS-CER-001-25kg", "price": 22500, "proPrice": 21000 }
+//       { "sku": "AFS-CER-001-25kg", "price": 22500, "proPrice": 21000 },
+//       { "erpRef": "PRD-000001", "price": 22500, "grosPrice": 21500, "stock": 40 }
 //   ] }
 //
 // « sku » est la référence produit (statut, stock) ou la référence d'un format
 // (produit + « - » + identifiant du format, comme dans les commandes) pour ses prix.
+// « erpRef » est la référence AfriGes portée par un ou plusieurs formats (colonne « Réf. AfriGes »
+// de la fiche produit) : prix du Togo, prix de gros (si le format est vendu en gros) et stock du
+// format ; le stock du produit devient la somme des stocks de ses formats.
 // Stock à 0 sans statut précisé : un produit disponible passe « temporairement indisponible ».
 import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
@@ -41,7 +45,47 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const changed = new Map<string, Partial<typeof products.$inferInsert>>();
   const unknown: string[] = [];
 
+  /** Statut suivant le stock, sauf statut explicite (sur commande, devis…). */
+  const statusForStock = (current: string, stock: number) =>
+    stock === 0 && current === 'disponible' ? 'indisponible' : stock > 0 && current === 'indisponible' ? 'disponible' : undefined;
+
   for (const item of body.items as Record<string, unknown>[]) {
+    if (typeof item?.erpRef === 'string' && item.erpRef.trim()) {
+      const ref = item.erpRef.trim().toUpperCase();
+      const targets = all.filter((p) => p.variants.some((v) => v.erpRef === ref));
+      if (!targets.length) {
+        unknown.push(ref);
+        continue;
+      }
+      for (const product of targets) {
+        const patch = changed.get(product.id) ?? {};
+        const variants = (patch.variants ?? product.variants).map((v) => {
+          if (v.erpRef !== ref) return v;
+          const next = { ...v };
+          const p = price(item.price);
+          if (p !== undefined && p > 0) {
+            next.price = p;
+            // Prix barré et prix pro restent cohérents avec le nouveau prix.
+            if (next.compareAtPrice !== undefined && next.compareAtPrice <= p) delete next.compareAtPrice;
+            if (next.proPrice !== undefined && next.proPrice >= p) delete next.proPrice;
+          }
+          const gros = price(item.grosPrice);
+          if (gros !== undefined && gros > 0 && next.sale?.gros) next.sale = { ...next.sale, gros: { ...next.sale.gros, price: gros } };
+          if (typeof item.stock === 'number' && Number.isFinite(item.stock) && item.stock >= 0) next.stock = Math.floor(item.stock);
+          return next;
+        });
+        patch.variants = variants;
+        const stocks = variants.filter((v) => v.stock !== undefined).map((v) => v.stock!);
+        if (stocks.length) {
+          patch.stock = stocks.reduce((a, b) => a + b, 0);
+          const status = statusForStock(patch.status ?? product.status, patch.stock);
+          if (status) patch.status = status;
+        }
+        changed.set(product.id, patch);
+      }
+      continue;
+    }
+
     const sku = String(item?.sku ?? '');
     let product = bySku.get(sku);
     let variantId: string | undefined;
@@ -73,8 +117,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     }
     if (typeof item.stock === 'number' && Number.isInteger(item.stock) && item.stock >= 0) {
       patch.stock = item.stock;
-      if (item.stock === 0 && !item.status && currentStatus === 'disponible') patch.status = 'indisponible';
-      if (item.stock > 0 && !item.status && currentStatus === 'indisponible') patch.status = 'disponible';
+      const status = item.status ? undefined : statusForStock(currentStatus, item.stock);
+      if (status) patch.status = status;
     }
     if (typeof item.status === 'string' && (PRODUCT_STATUSES as readonly string[]).includes(item.status)) {
       patch.status = item.status as (typeof PRODUCT_STATUSES)[number];

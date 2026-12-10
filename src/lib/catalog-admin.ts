@@ -91,6 +91,7 @@ export function parseProductForm(form: FormData) {
       unit: r.unit || 'unité',
       weightKg: Number(r.weightKg) || 0,
     };
+    if (r.erpRef) variant.erpRef = r.erpRef.trim().toUpperCase().slice(0, 60);
     if (r.compareAtPrice) variant.compareAtPrice = Math.round(Number(r.compareAtPrice));
     if (r.proPrice) variant.proPrice = Math.round(Number(r.proPrice));
     // Prix par type (colonnes « tp_<type> » du tableau des formats).
