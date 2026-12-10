@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import { can, ROLE_LABELS, type RoleName } from '../lib/roles';
 import { adminScope } from '../lib/admin-scope';
 import { COUNTRIES } from '../lib/countries';
+import Flag from './ui/Flag.astro';
 
 interface Props {
   title: string;
@@ -54,17 +55,17 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
           scope.allowed.length > 1 ? (
             <details class="relative">
               <summary class="cursor-pointer list-none font-semibold hover:text-white [&::-webkit-details-marker]:hidden">
-                Pays : <span class="text-white">{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
+                Pays : <span class="inline-flex items-center gap-1.5 text-white">{scope.selected && <Flag country={scope.selected} />}{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
               </summary>
               <ul class="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-line bg-white p-1 text-sm text-ink shadow-lg">
                 <li><a href={`/admin/pays?c=ALL&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', !scope.selected && 'font-bold text-brand-800']}>Tous mes pays</a></li>
                 {scope.allowed.map((c) => (
-                  <li><a href={`/admin/pays?c=${c}&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', scope.selected === c && 'font-bold text-brand-800']}>{COUNTRIES[c].name}</a></li>
+                  <li><a href={`/admin/pays?c=${c}&retour=${returnTo}`} class:list={['flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas', scope.selected === c && 'font-bold text-brand-800']}><Flag country={c} />{COUNTRIES[c].name}</a></li>
                 ))}
               </ul>
             </details>
           ) : (
-            <span>Pays : <span class="font-semibold text-white">{COUNTRIES[scope.allowed[0]].name}</span></span>
+            <span class="inline-flex items-center gap-1.5">Pays : <Flag country={scope.allowed[0]} /><span class="font-semibold text-white">{COUNTRIES[scope.allowed[0]].name}</span></span>
           )
         }
         <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>

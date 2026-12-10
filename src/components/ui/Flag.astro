@@ -1,0 +1,13 @@
+---
+// Drapeau d'un pays de vente (SVG, src/lib/flags.ts).
+import type { CountryCode } from '../../lib/countries';
+import { flagSvg } from '../../lib/flags';
+
+interface Props {
+  country: CountryCode;
+  class?: string;
+}
+const { country, class: className } = Astro.props;
+---
+
+<Fragment set:html={flagSvg(country, className)} />

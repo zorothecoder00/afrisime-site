@@ -358,6 +358,8 @@ export type ProductVariant = {
   stock?: number;
 };
 export type ProductFeature = { label: string; value: string };
+/** Vidéo d'une fiche produit ou d'un contenu Média : fichier envoyé (mediaId) ou lien YouTube, Vimeo, MP4 (url). */
+export type ShowcaseVideo = { title: string; mediaId: string; url: string };
 
 export const productStatus = pgEnum('product_status', ['disponible', 'sur-commande', 'indisponible', 'devis']);
 
@@ -385,6 +387,8 @@ export const products = pgTable(
     badges: jsonb('badges').$type<string[]>().notNull().default([]),
     popularity: integer('popularity').notNull().default(0),
     imageIds: jsonb('image_ids').$type<string[]>().notNull().default([]),
+    /** Vidéos de la fiche produit (src/lib/videos.ts). */
+    videos: jsonb('videos').$type<ShowcaseVideo[]>().notNull().default([]),
     related: jsonb('related').$type<string[]>().notNull().default([]),
     /** Pays où le produit est vendu (src/lib/countries.ts). */
     countries: text('countries').array().notNull().default(sql`ARRAY['TG']::text[]`),
@@ -438,7 +442,10 @@ export const contents = pgTable(
     /** Markdown. */
     body: text('body').notNull().default(''),
     coverId: text('cover_id'),
+    /** Ancien champ (un lien) : repris dans `videos` à la prochaine modification. */
     videoUrl: text('video_url'),
+    /** Vidéos du contenu : fichiers envoyés ou liens (src/lib/videos.ts). */
+    videos: jsonb('videos').$type<ShowcaseVideo[]>().notNull().default([]),
     eventDate: timestamp('event_date', { withTimezone: true }),
     eventLocation: text('event_location'),
     authorName: text('author_name').notNull().default('Équipe AfriSime'),

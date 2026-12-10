@@ -1,13 +1,16 @@
 ---
 // Affichage d'un contenu du CMS (article, vidéo, événement, page). Utilisé par les pages
 // publiques et par la prévisualisation du back-office.
+// Contenus Média : vidéo (ou image de couverture) à gauche, texte à droite ; vidéos suivantes dessous.
+// Pages légales : une seule colonne de texte.
 import Breadcrumbs from './ui/Breadcrumbs.astro';
+import VideoPlayer from './VideoPlayer.astro';
 import type { Content } from '../lib/content';
-import { videoEmbedUrl } from '../lib/content';
 import { ARTICLE_TYPE_LABELS, formatDate } from '../lib/format';
 import { renderMarkdown } from '../lib/markdown';
 import { imageUrl } from '../lib/media';
 import { articleTint } from '../lib/tints';
+import { contentVideos } from '../lib/videos';
 
 interface Props {
   content: Content;
@@ -17,7 +20,8 @@ interface Props {
 const { content, url } = Astro.props;
 const isPage = content.type === 'page';
 const html = renderMarkdown(content.body);
-const video = videoEmbedUrl(content.videoUrl);
+const [mainVideo, ...moreVideos] = contentVideos(content);
+const hasMedia = !isPage && (!!mainVideo || !!content.coverId);
 const share = [
   { label: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(`${content.title} ${url}`)}` },
   { label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
@@ -26,57 +30,75 @@ const share = [
 const date = content.publishedAt ?? content.updatedAt;
 ---
 
-<article class="container-page max-w-3xl py-10">
+<article class:list={['container-page py-10', hasMedia ? 'max-w-6xl' : 'max-w-3xl']}>
   <Breadcrumbs items={isPage ? [{ label: content.title }] : [{ label: 'Média', href: '/media' }, { label: content.title }]} />
-  {
-    !isPage && (
-      <p class="mt-8 flex flex-wrap items-center gap-2 text-sm text-muted">
-        <span class:list={['badge text-brand-900', articleTint(content.type) || 'badge-populaire']}>{ARTICLE_TYPE_LABELS[content.type as keyof typeof ARTICLE_TYPE_LABELS]}</span>
-        <time datetime={date.toISOString()}>{formatDate(date)}</time> · {content.authorName}
-      </p>
-    )
-  }
-  <h1 class:list={['text-3xl sm:text-5xl', isPage ? 'mt-6' : 'mt-4']}>{content.title}</h1>
-  {content.excerpt && <p class="mt-4 text-xl text-muted">{content.excerpt}</p>}
+
+  <div class:list={['mt-8', hasMedia && 'grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12']}>
+    {
+      hasMedia && (
+        <div class="lg:sticky lg:top-24 lg:self-start">
+          {mainVideo ? (
+            <figure>
+              <VideoPlayer video={mainVideo} title={content.title} class="rounded-2xl" />
+              {mainVideo.title && <figcaption class="mt-2 text-sm font-semibold text-muted">{mainVideo.title}</figcaption>}
+            </figure>
+          ) : (
+            <img src={imageUrl(content.coverId!)} alt="" class="w-full rounded-2xl" fetchpriority="high" />
+          )}
+        </div>
+      )
+    }
+
+    <div>
+      {
+        !isPage && (
+          <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span class:list={['badge text-brand-900', articleTint(content.type) || 'badge-populaire']}>{ARTICLE_TYPE_LABELS[content.type as keyof typeof ARTICLE_TYPE_LABELS]}</span>
+            <time datetime={date.toISOString()}>{formatDate(date)}</time> · {content.authorName}
+          </p>
+        )
+      }
+      <h1 class:list={['text-3xl sm:text-5xl', isPage ? '' : 'mt-4']}>{content.title}</h1>
+      {content.excerpt && <p class="mt-4 text-xl text-muted">{content.excerpt}</p>}
+
+      {
+        content.type === 'evenement' && (content.eventDate || content.eventLocation) && (
+          <dl class:list={['card mt-6 grid gap-3 p-5 text-sm sm:grid-cols-2', articleTint(content.type)]}>
+            {content.eventDate && (
+              <div>
+                <dt class="text-muted">Date</dt>
+                <dd class="font-bold">{content.eventDate.toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Lome' })}</dd>
+              </div>
+            )}
+            {content.eventLocation && (
+              <div>
+                <dt class="text-muted">Lieu</dt>
+                <dd class="font-bold">{content.eventLocation}</dd>
+              </div>
+            )}
+          </dl>
+        )
+      }
+
+      <div class="prose-afs mt-8" set:html={html} />
+    </div>
+  </div>
 
   {
-    content.type === 'evenement' && (content.eventDate || content.eventLocation) && (
-      <dl class:list={['card mt-6 grid gap-3 p-5 text-sm sm:grid-cols-2', articleTint(content.type)]}>
-        {content.eventDate && (
-          <div>
-            <dt class="text-muted">Date</dt>
-            <dd class="font-bold">{content.eventDate.toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Lome' })}</dd>
-          </div>
-        )}
-        {content.eventLocation && (
-          <div>
-            <dt class="text-muted">Lieu</dt>
-            <dd class="font-bold">{content.eventLocation}</dd>
-          </div>
-        )}
-      </dl>
+    moreVideos.length > 0 && (
+      <section class="mt-12" aria-labelledby="titre-videos">
+        <h2 id="titre-videos" class="text-2xl">Vidéos</h2>
+        <div class="mt-6 grid gap-6 md:grid-cols-2">
+          {moreVideos.map((v) => (
+            <figure class="overflow-hidden rounded-2xl border border-line bg-white">
+              <VideoPlayer video={v} title={content.title} />
+              {v.title && <figcaption class="px-4 py-3 text-sm font-semibold">{v.title}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </section>
     )
   }
-
-  {
-    video ? (
-      <div class="mt-8 aspect-video overflow-hidden rounded-2xl bg-black">
-        <iframe
-          src={video}
-          title={content.title}
-          class="size-full"
-          loading="lazy"
-          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin"
-        />
-      </div>
-    ) : (
-      content.coverId && <img src={imageUrl(content.coverId)} alt="" class="mt-8 w-full rounded-2xl" fetchpriority="high" />
-    )
-  }
-
-  <div class="prose-afs mt-8" set:html={html} />
 
   {
     !isPage && (

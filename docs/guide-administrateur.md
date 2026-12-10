@@ -89,6 +89,7 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
    - **Prix au Bénin et au Ghana** : blocs affichés seulement si ces pays sont cochés dans *Pays de vente* (voir « Pays » plus bas).
    Côté client : en mode Carton ou Gros, la fiche produit affiche « le carton de 12 » ou « prix de gros, par article » ; les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un produit sans prix dans le mode choisi affiche « Pas de vente au carton » (ou « en gros »).
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
+   **Vidéos** (bloc sous les photos) : présentation, démonstration, recette… Envoyez un fichier MP4 ou WebM (4 Mo maximum) ou collez un lien YouTube ou Vimeo, avec un titre facultatif ; 6 vidéos maximum. Elles s'affichent sur la fiche du produit, dans la boutique (rubrique « Vidéos », sous la description). « Retirer » enlève une vidéo de la fiche.
 4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (Togo, Bénin, Ghana : au moins un).
 5. **SEO** : titre et description pour Google (facultatif).
 
@@ -120,20 +121,20 @@ Une modification du prix à l'unité faite ici est donc remplacée le lendemain 
 
 ### Pays : Togo, Bénin, Ghana
 
-La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Togo par défaut) et peut en changer avec le sélecteur de l'en-tête (pastille **TG / BJ / GH**, à côté du compte) ; son choix est mémorisé. Il ne voit que les produits vendus dans ce pays, à leurs prix et dans leur monnaie, et commande avec la livraison et les moyens de paiement du pays. Un produit non vendu dans son pays le renvoie à la boutique avec la liste des pays où il est disponible. Chaque pays a son propre panier.
+La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Togo par défaut) et peut en changer avec le sélecteur de l'en-tête (**drapeau** du pays, à côté du compte) ; son choix est mémorisé. Il ne voit que les produits vendus dans ce pays, à leurs prix et dans leur monnaie, et commande avec la livraison et les moyens de paiement du pays. Un produit non vendu dans son pays le renvoie à la boutique avec la liste des pays où il est disponible. Chaque pays a son propre panier.
 
 - **Pays de vente** (carte Publication de la fiche produit) : cochez les pays. Les produits existants sont vendus au Togo uniquement tant que rien d'autre n'est coché.
 - **Prix** : le bloc « Prix au Togo » de chaque format donne les prix du **Togo**. Cocher Bénin ou Ghana fait apparaître, dans chaque format, un bloc pour ce pays : prix d'un article, prix barré, prix d'un carton, prix de gros par article.
   - *Bénin* (FCFA) : facultatif ; sans prix saisi, ce sont ceux du Togo.
   - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
   - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
-- **Commandes** : chaque commande garde son pays et sa monnaie (étiquette TG / BJ / GH dans la liste, montants en FCFA ou en GH₵). Seules les commandes du Togo sont transmises à AfriGes (voir 2).
+- **Commandes** : chaque commande garde son pays et sa monnaie (drapeau du pays dans la liste, montants en FCFA ou en GH₵). Seules les commandes du Togo sont transmises à AfriGes (voir 2).
 - **Codes promo** : chaque code a sa monnaie et ses pays (voir 6. Promotions).
 - **Textes, articles et campagnes** : communs à tous les pays.
 - **Équipe rattachée à ses pays** : dans **Clients & équipe**, chaque membre de l'équipe a des cases *Pays* (à la création ou sur sa ligne) ; aucune cochée = tous les pays. Il ne voit alors que les **commandes**, **leads**, **clients**, **paniers abandonnés** et **chiffres** de ses pays ; une fiche d'un autre pays lui est refusée. Le super administrateur voit toujours tous les pays. Changer les pays d'un compte ferme ses sessions.
 - **Sélecteur de pays du back-office** (en haut, à côté du nom) : pour qui a plusieurs pays, « Tous mes pays » ou un seul pays ; le choix est mémorisé et s'applique à toutes les rubriques (commandes, export CSV, leads, clients, tableau de bord, rapports).
 - **Tableau de bord et Rapports** : montants séparés par monnaie (« 12 500 FCFA · 50,00 GH₵ ») ; meilleures ventes, ventes par jour et paniers abandonnés dans la monnaie du pays. L'export CSV des commandes a les colonnes *Pays* et *Monnaie* (cedis avec deux décimales).
-- **Leads et clients** : le pays du visiteur est enregistré avec chaque demande et chaque compte créé (code TG / BJ / GH dans les listes). Les leads sont attribués automatiquement à un membre de l'équipe rattaché à leur pays (ou à tous les pays).
+- **Leads et clients** : le pays du visiteur est enregistré avec chaque demande et chaque compte créé (drapeau du pays dans les listes). Les leads sont attribués automatiquement à un membre de l'équipe rattaché à leur pays (ou à tous les pays).
 
 ## 6. Promotions
 
@@ -153,13 +154,13 @@ Dans la zone, la mise en forme apparaît sous forme de petits repères (`**gras*
 **Contenus** gère les articles de la section Média (actualités, conseils, vidéos, événements, communiqués) (onglet **Articles & médias**) et les **pages légales** (onglet **Pages légales** : CGV, mentions légales, confidentialité, livraison & retours, cookies). Les textes des pages principales (accueil, Qui sommes-nous, B2B…) se modifient dans **Textes du site**, pas ici.
 
 1. **Nouveau contenu** : type, titre, chapeau, texte. Mettez le texte en forme avec la barre d'outils (voir ci-dessous). Pour une image, copiez son « Code Markdown » depuis Médias.
-2. **Vidéo** : collez le lien YouTube ou Vimeo. **Événement** : date et lieu.
+2. **Image et vidéos** : *image de couverture*, et **vidéos** (fichier MP4 ou WebM de 4 Mo maximum, ou lien YouTube ou Vimeo ; 6 maximum), pour tous les types de contenus. Sur le site, chaque contenu de la page Média s'affiche avec **sa vidéo ou son image à gauche et le texte à droite** : la première vidéo si le contenu en a, sinon l'image de couverture. Sur la page du contenu, même disposition ; les autres vidéos suivent sous le texte. Un contenu de type *Vidéo* doit avoir au moins une vidéo. **Événement** : date et lieu.
 3. **Prévisualiser** montre la page telle qu'elle sera publiée.
 4. **Éditeur** : « Soumettre à validation ». **Administrateur web** : « Publier » ; avec une date future, la publication est **programmée**. « Retirer du site » repasse en brouillon.
 
 ## 8. Médias, FAQ, menus et SEO
 
-- **Médias** : bibliothèque d'images, texte alternatif, code à copier. Une image utilisée ne peut pas être supprimée.
+- **Médias** : bibliothèque d'images et de vidéos, texte alternatif, code à copier. Une image ou une vidéo utilisée (produit, contenu, programme…) ne peut pas être supprimée.
 - **FAQ** : questions par rubrique (générales, commande & paiement, livraison, professionnels, programmes & projets), ordre, publication. Une rubrique sans question publiée n'apparaît pas sur le site.
 - **SEO & menus** : menu principal (liens et sous-menus), **redirections 301** (ancienne adresse › nouvelle), identifiant **Google Tag Manager** (mesure d'audience, chargée seulement après accord du visiteur) et code de vérification **Search Console**. Déclarez `/sitemap.xml` dans Search Console.
 

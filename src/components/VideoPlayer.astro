@@ -1,0 +1,33 @@
+---
+// Lecteur d'une vidéo (fichier envoyé, MP4 / WebM, YouTube ou Vimeo), au format 16:9, avec commandes.
+import { playableSource, type ShowcaseVideo } from '../lib/videos';
+
+interface Props {
+  video: Pick<ShowcaseVideo, 'mediaId' | 'url' | 'title'>;
+  /** Titre de repli pour l'accessibilité. */
+  title: string;
+  class?: string;
+}
+const { video, title, class: className } = Astro.props;
+const source = playableSource(video);
+---
+
+{
+  source && (
+    <div class:list={['aspect-video overflow-hidden bg-black', className]}>
+      {source.kind === 'file' ? (
+        <video src={source.src} controls preload="metadata" playsinline class="size-full" aria-label={video.title || title} />
+      ) : (
+        <iframe
+          src={source.src}
+          title={video.title || title}
+          class="size-full"
+          loading="lazy"
+          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+        />
+      )}
+    </div>
+  )
+}

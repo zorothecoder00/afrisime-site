@@ -1,0 +1,47 @@
+---
+// Bloc « Vidéos » des formulaires du back-office (fiche produit, contenu Média), lu par readVideosForm.
+import { videoUrl } from '../../lib/media';
+import { MAX_ITEM_VIDEOS, type ShowcaseVideo } from '../../lib/videos';
+
+interface Props {
+  videos: ShowcaseVideo[];
+  /** Préfixe des champs (défaut « videos »). */
+  prefix?: string;
+  disabled?: boolean;
+}
+const { videos, prefix = 'videos', disabled = false } = Astro.props;
+---
+
+<div class="space-y-3">
+  <p class="hint">Fichier MP4 ou WebM (4 Mo maximum), ou lien YouTube / Vimeo. {MAX_ITEM_VIDEOS} vidéos maximum, affichées dans cet ordre.</p>
+  {
+    videos.length > 0 && (
+      <ul class="space-y-2">
+        {videos.map((v, i) => (
+          <li class="grid items-center gap-2 rounded-lg border border-line bg-white/70 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <input type="hidden" name={`${prefix}[${i}][mediaId]`} value={v.mediaId} />
+            <input type="hidden" name={`${prefix}[${i}][url]`} value={v.url} />
+            <span class="truncate text-sm text-muted">
+              {v.mediaId ? (
+                <a href={videoUrl(v.mediaId)} target="_blank" class="underline">Fichier envoyé ↗</a>
+              ) : (
+                <a href={v.url} target="_blank" rel="noopener" class="underline">{v.url}</a>
+              )}
+            </span>
+            <input name={`${prefix}[${i}][title]`} value={v.title} maxlength="120" class="input !py-2" placeholder="Titre (facultatif)" aria-label="Titre de la vidéo" disabled={disabled} />
+            <label class="flex items-center gap-2 text-sm text-danger"><input type="checkbox" name={`${prefix}[${i}][remove]`} disabled={disabled} />Retirer</label>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  {
+    !disabled && videos.length < MAX_ITEM_VIDEOS && (
+      <div class="grid gap-3 sm:grid-cols-3">
+        <label class="block"><span class="label">Titre de la nouvelle vidéo</span><input name={`${prefix}Title`} maxlength="120" class="input" /></label>
+        <label class="block"><span class="label">Fichier</span><input type="file" name={`${prefix}File`} accept="video/mp4,video/webm" class="input" /></label>
+        <label class="block"><span class="label">ou lien</span><input name={`${prefix}Url`} maxlength="500" class="input" placeholder="https://www.youtube.com/watch?v=…" /></label>
+      </div>
+    )
+  }
+</div>

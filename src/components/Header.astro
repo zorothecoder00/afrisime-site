@@ -1,6 +1,7 @@
 ---
 import Icon from './ui/Icon.astro';
 import Logo from './ui/Logo.astro';
+import Flag from './ui/Flag.astro';
 import { activeCampaigns } from '../lib/promotions';
 import { contactLinks, getSettings } from '../lib/settings';
 import { getPageTexts } from '../lib/page-texts';
@@ -101,7 +102,7 @@ const isActive = (href: string) => {
       {!Astro.url.pathname.startsWith('/admin') && (
       <details class="relative" data-country-switch>
         <summary class="btn btn-ghost btn-sm cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden" aria-label="Choisir le pays de la boutique">
-          <span class="inline-block w-7 rounded-md bg-brand-50 py-0.5 text-center text-xs font-extrabold text-brand-800 ring-1 ring-brand-200" data-country-flag aria-hidden="true">TG</span>
+          <span class="inline-flex" data-country-flag aria-hidden="true"><Flag country="TG" class="h-4 w-6" /></span>
           <span class="hidden text-sm font-semibold 2xl:inline" data-country-name>{COUNTRIES.TG.name}</span>
           <span class="hidden 2xl:inline"><Icon name="down" size={14} /></span>
         </summary>
@@ -111,7 +112,7 @@ const isActive = (href: string) => {
             COUNTRY_CODES.map((c) => (
               <li>
                 <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
-                  <span class="w-7 rounded-md bg-canvas py-0.5 text-center text-xs font-extrabold text-brand-800" aria-hidden="true">{c}</span>
+                  <span class="inline-flex" aria-hidden="true"><Flag country={c} class="h-4 w-6" /></span>
                   {COUNTRIES[c].name}
                 </a>
               </li>

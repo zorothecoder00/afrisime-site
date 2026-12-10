@@ -27,8 +27,9 @@ let uploaded = 0;
 /** Un média encore utilisé ne peut pas être supprimé (photo produit, couverture, logo, diaporama…). */
 async function usage(id: string) {
   const [p, c, b, k, cp, sl, pl, pr] = await Promise.all([
-    db.select({ n: count() }).from(products).where(sql`${products.imageIds} ? ${id}`),
-    db.select({ n: count() }).from(contents).where(sql`${contents.coverId} = ${id} or ${contents.body} like ${`%/img/${id}%`}`),
+    // Photos et vidéos des produits ; couverture, texte et vidéos des contenus.
+    db.select({ n: count() }).from(products).where(sql`${products.imageIds} ? ${id} or ${products.videos} @> ${JSON.stringify([{ mediaId: id }])}::jsonb`),
+    db.select({ n: count() }).from(contents).where(sql`${contents.coverId} = ${id} or ${contents.body} like ${`%/img/${id}%`} or ${contents.videos} @> ${JSON.stringify([{ mediaId: id }])}::jsonb`),
     db.select({ n: count() }).from(brands).where(eq(brands.logoId, id)),
     db.select({ n: count() }).from(categories).where(eq(categories.imageId, id)),
     db.select({ n: count() }).from(campaigns).where(eq(campaigns.imageId, id)),

@@ -1,7 +1,7 @@
 // Lecture du catalogue (produits, catégories, marques) administré dans le back-office.
 // Les objets gardent la forme { id, data } utilisée par les pages et composants.
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
-import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant } from '../db/schema';
+import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant, type ShowcaseVideo } from '../db/schema';
 import { cached, invalidate } from './cache';
 import { db } from './db';
 import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
@@ -47,6 +47,8 @@ export type Product = {
     createdAt: Date;
     related: string[];
     images: ImageRef[];
+    /** Vidéos de la fiche (fichiers envoyés ou liens). */
+    videos: ShowcaseVideo[];
     leadTime: string | null;
     /** Quantité vendue (commandes non annulées), affichée « N vendus » sur les cartes. */
     sold: number;
@@ -129,6 +131,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       createdAt: p.createdAt,
       related: p.related,
       images: p.imageIds.map((id) => images.get(id)).filter((i): i is ImageRef => !!i),
+      videos: p.videos ?? [],
       leadTime: p.leadTime,
       sold: soldById.get(p.id) ?? 0,
       published: p.published,

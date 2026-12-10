@@ -4,8 +4,9 @@
 import { eq } from 'drizzle-orm';
 import { cardTint } from '../../../lib/tints';
 import AdminLayout from '../../../components/AdminLayout.astro';
+import VideosField from '../../../components/admin/VideosField.astro';
 import { contents } from '../../../db/schema';
-import { dateTime, deny, isSlug, optionalStr, safeHref, slugify, str, toInputDateTime } from '../../../lib/admin';
+import { dateTime, deny, isSlug, optionalStr, slugify, str, toInputDateTime } from '../../../lib/admin';
 import { audit } from '../../../lib/audit';
 import { ARTICLE_TYPES, CONTENT_STATUS_LABELS, invalidateContent, isPublished, videoEmbedUrl, type Content } from '../../../lib/content';
 import { db } from '../../../lib/db';
@@ -13,6 +14,7 @@ import { ARTICLE_TYPE_LABELS, formatDateTime } from '../../../lib/format';
 import { imageUrl, storeUpload, UploadError } from '../../../lib/media';
 import { addRedirect } from '../../../lib/redirects';
 import { can } from '../../../lib/roles';
+import { readVideosForm, type ShowcaseVideo } from '../../../lib/videos';
 
 const me = Astro.locals.user!;
 const denied = deny(me, { content: ['read'] });
@@ -48,7 +50,11 @@ if (Astro.request.method === 'POST') {
   const title = str(form, 'title', 200);
   const type = (TYPES as readonly string[]).includes(str(form, 'type')) ? str(form, 'type') : 'actualite';
   const slug = str(form, 'slug', 80) || slugify(title);
-  const videoUrl = optionalStr(form, 'videoUrl', 300);
+  // Vidéos : fichiers envoyés ou liens (l'ancien lien unique y est repris).
+  const videoForm = await readVideosForm(form, 'videos', me.id);
+  errors.push(...videoForm.errors);
+  const videos = videoForm.videos;
+  const videoUrl = videos.find((v) => v.url && videoEmbedUrl(v.url))?.url ?? null;
   const values = {
     type,
     title,
@@ -56,6 +62,7 @@ if (Astro.request.method === 'POST') {
     excerpt: str(form, 'excerpt', 400),
     body: str(form, 'body', 60_000),
     videoUrl,
+    videos,
     eventDate: dateTime(form, 'eventDate'),
     eventLocation: optionalStr(form, 'eventLocation', 200),
     authorName: str(form, 'authorName', 120) || 'Équipe AfriSime',
@@ -67,8 +74,7 @@ if (Astro.request.method === 'POST') {
   };
   if (title.length < 3) errors.push('Titre obligatoire (3 caractères minimum).');
   if (!isSlug(slug)) errors.push('Adresse invalide : minuscules, chiffres et tirets.');
-  if (videoUrl && (!safeHref(videoUrl) || !videoEmbedUrl(videoUrl))) errors.push('Vidéo : collez un lien YouTube ou Vimeo.');
-  if (type === 'video' && !videoUrl) errors.push('Une vidéo a besoin de son lien YouTube ou Vimeo.');
+  if (type === 'video' && !videos.length) errors.push('Un contenu de type Vidéo a besoin d’au moins une vidéo (fichier ou lien).');
 
   const cover = form.get('cover');
   if (cover && typeof cover !== 'string' && cover.size > 0) {
@@ -126,6 +132,9 @@ const OK_MESSAGES: Record<string, string> = {
 const ok = OK_MESSAGES[Astro.url.searchParams.get('ok') ?? ''];
 const publicUrl = draft.type === 'page' ? `/legal/${draft.slug}` : `/media/${draft.slug}`;
 const scheduled = draft.status === 'publie' && draft.publishedAt && draft.publishedAt > new Date();
+// Vidéos affichées : celles du contenu, et l'ancien lien unique s'il n'y est pas encore.
+const draftVideos: ShowcaseVideo[] = [...(draft.videos ?? [])];
+if (draft.videoUrl && !draftVideos.some((v) => v.url === draft.videoUrl)) draftVideos.unshift({ title: '', mediaId: '', url: draft.videoUrl });
 ---
 
 <AdminLayout title={isNew ? 'Nouveau contenu' : (row?.title ?? 'Contenu')} back={{ label: draft.type === 'page' ? 'Pages légales' : 'Contenus', href: `/admin/contenus${draft.type === 'page' ? '?type=page' : ''}` }}>
@@ -170,7 +179,11 @@ const scheduled = draft.status === 'publie' && draft.publishedAt && draft.publis
             )}
             <input type="file" name="cover" accept="image/*" class="input" />
           </div>
-          <label class="block sm:col-span-2"><span class="label">Vidéo (lien YouTube ou Vimeo)</span><input name="videoUrl" value={draft.videoUrl ?? ''} class="input" placeholder="https://www.youtube.com/watch?v=…" /></label>
+          <div class="sm:col-span-2">
+            <span class="label">Vidéos</span>
+            <p class="hint">La première vidéo s'affiche à gauche du texte dans la liste Média et sur la page du contenu (sinon l'image de couverture) ; les suivantes sous le texte.</p>
+            <div class="mt-2"><VideosField videos={draftVideos} disabled={!editable} /></div>
+          </div>
           <label class="block"><span class="label">Date de l'événement</span><input type="datetime-local" name="eventDate" value={toInputDateTime(draft.eventDate)} class="input" /></label>
           <label class="block"><span class="label">Lieu de l'événement</span><input name="eventLocation" value={draft.eventLocation ?? ''} class="input" /></label>
         </section>

@@ -3,6 +3,8 @@
 import { eq } from 'drizzle-orm';
 import { cardTint } from '../../../../lib/tints';
 import AdminLayout from '../../../../components/AdminLayout.astro';
+import Flag from '../../../../components/ui/Flag.astro';
+import VideosField from '../../../../components/admin/VideosField.astro';
 import { products } from '../../../../db/schema';
 import { deny, str } from '../../../../lib/admin';
 import { audit } from '../../../../lib/audit';
@@ -16,6 +18,7 @@ import { amountInput, CURRENCY_LABEL } from '../../../../lib/format';
 import { listPriceTypes } from '../../../../lib/price-types';
 import { addRedirect } from '../../../../lib/redirects';
 import { can } from '../../../../lib/roles';
+import { readVideosForm } from '../../../../lib/videos';
 
 const me = Astro.locals.user!;
 const denied = deny(me, { catalog: ['read'] });
@@ -64,17 +67,21 @@ if (Astro.request.method === 'POST') {
       errors.images = err instanceof UploadError ? err.message : "Une photo n'a pas pu être enregistrée.";
     }
   }
-  draft = { ...draft, ...parsed.values, imageIds };
+  // Vidéos : gardées, puis nouvelle (fichier ou lien).
+  const videoForm = await readVideosForm(form, 'videos', me.id);
+  if (videoForm.errors.length) errors.videos = videoForm.errors.join(' ');
+  const videos = videoForm.videos;
+  draft = { ...draft, ...parsed.values, imageIds, videos };
 
   if (!Object.keys(errors).length) {
     try {
       if (row) {
-        await db.update(products).set({ ...parsed.values, imageIds }).where(eq(products.id, row.id));
+        await db.update(products).set({ ...parsed.values, imageIds, videos }).where(eq(products.id, row.id));
         if (row.slug !== parsed.values.slug) await addRedirect(`/boutique/${row.slug}`, `/boutique/${parsed.values.slug}`);
         await audit({ actorId: me.id, action: 'produit-modifie', target: row.id, ipAddress: Astro.clientAddress });
       } else {
         const id = parsed.values.slug;
-        await db.insert(products).values({ ...parsed.values, id, imageIds });
+        await db.insert(products).values({ ...parsed.values, id, imageIds, videos });
         await audit({ actorId: me.id, action: 'produit-cree', target: id, ipAddress: Astro.clientAddress });
         row = { id } as typeof products.$inferSelect;
       }
@@ -295,6 +302,13 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
           <label class="mt-3 block"><span class="label">Texte alternatif des nouvelles photos</span><input name="newImagesAlt" maxlength="300" class="input" placeholder="Ex. : Sac de riz parfumé 25 kg" /><span class="hint block">Décrit la photo pour les personnes malvoyantes et le référencement. Modifiable ensuite dans Médias.</span></label>
         </section>
 
+        <section class:list={['card p-5', cardTint(4)]}>
+          <h2 class="text-lg">Vidéos</h2>
+          <p class="hint">Présentation, démonstration, recette… Affichées sur la fiche du produit, dans la boutique.</p>
+          {errors.videos && <p class="field-error">{errors.videos}</p>}
+          <div class="mt-3"><VideosField videos={draft.videos ?? []} /></div>
+        </section>
+
         <section class:list={['card grid gap-4 p-5', cardTint(5)]}>
           <h2 class="text-lg">Référencement (SEO)</h2>
           <label class="block"><span class="label">Titre de la page <span class="font-normal text-muted">(70 caractères max, sinon « Nom – Marque »)</span></span><input name="seoTitle" maxlength="70" class="input" value={draft.seoTitle ?? ''} /></label>
@@ -311,7 +325,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
             <input type="hidden" name="countries-sent" value="1" />
             <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               {COUNTRY_CODES.map((c) => (
-                <label class="flex items-center gap-2"><input type="checkbox" name="countries" value={c} checked={saleCountries.includes(c)} class="size-4 accent-brand-700" data-country-toggle />{COUNTRIES[c].name}</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="countries" value={c} checked={saleCountries.includes(c)} class="size-4 accent-brand-700" data-country-toggle /><Flag country={c} />{COUNTRIES[c].name}</label>
               ))}
             </div>
             <span class="hint block">Prix du Bénin et du Ghana : colonnes du tableau des formats (Bénin facultatif, prix du Togo à défaut ; Ghana en cedis, obligatoire).</span>

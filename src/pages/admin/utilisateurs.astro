@@ -5,6 +5,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { cardTint } from '../../lib/tints';
 import { and, count, desc, eq, ilike, inArray, like, ne, or, type SQL } from 'drizzle-orm';
 import AdminLayout from '../../components/AdminLayout.astro';
+import Flag from '../../components/ui/Flag.astro';
 import Pagination from '../../components/admin/Pagination.astro';
 import { account, session, twoFactor, user as users, verification } from '../../db/schema';
 import { str } from '../../lib/admin';
@@ -216,7 +217,12 @@ const filters = [
               </p>
               <p class="text-sm text-muted">
                 {u.email} {u.phone && `· ${u.phone}`} {u.company && `· ${u.company}`} · inscrit le {formatDate(u.createdAt)}
-                {' · '}{isStaff(u.role) ? `Pays : ${u.countries.length ? u.countries.filter(isCountry).map((c) => COUNTRIES[c].name).join(', ') : 'tous'}` : COUNTRIES[isCountry(u.country) ? u.country : 'TG'].name}
+                {' · '}
+                {isStaff(u.role) ? (
+                  <>Pays : {u.countries.length ? u.countries.filter(isCountry).map((c) => <span class="ml-1 inline-flex items-center gap-1 align-middle"><Flag country={c} />{COUNTRIES[c].name}</span>) : 'tous'}</>
+                ) : (
+                  <span class="inline-flex items-center gap-1 align-middle"><Flag country={isCountry(u.country) ? u.country : 'TG'} />{COUNTRIES[isCountry(u.country) ? u.country : 'TG'].name}</span>
+                )}
               </p>
             </div>
             <span class="badge badge-nouveau">{isStaff(u.role) ? ROLE_LABELS[u.role as RoleName] : PRO_STATUS_LABELS[(u.accountType === 'pro' ? u.proStatus : 'aucun') as keyof typeof PRO_STATUS_LABELS]}</span>
@@ -260,7 +266,7 @@ const filters = [
                 <input type="hidden" name="id" value={u.id} />
                 <span class="font-semibold">Pays :</span>
                 {COUNTRY_CODES.map((c) => (
-                  <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} checked={u.countries.includes(c)} />{COUNTRIES[c].name}</label>
+                  <label class="flex items-center gap-1"><input type="checkbox" name="countries" value={c} checked={u.countries.includes(c)} /><Flag country={c} />{COUNTRIES[c].name}</label>
                 ))}
                 <button class="btn btn-secondary btn-sm" data-confirm="Changer les pays de ce compte ? Ses sessions seront fermées.">Enregistrer</button>
               </form>
@@ -293,7 +299,7 @@ const filters = [
         <fieldset class="flex flex-wrap items-center gap-3 text-sm sm:col-span-4">
           <legend class="sr-only">Pays</legend>
           <span class="font-semibold">Pays rattachés :</span>
-          {COUNTRY_CODES.map((c) => <label class="flex items-center gap-1.5"><input type="checkbox" name="countries" value={c} />{COUNTRIES[c].name}</label>)}
+          {COUNTRY_CODES.map((c) => <label class="flex items-center gap-1.5"><input type="checkbox" name="countries" value={c} /><Flag country={c} />{COUNTRIES[c].name}</label>)}
           <span class="hint">Aucun coché : tous les pays. Le super administrateur voit toujours tous les pays.</span>
         </fieldset>
         <button class="btn btn-primary btn-sm">Créer</button>

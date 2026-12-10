@@ -1,7 +1,8 @@
 ---
 import type { orders } from '../../db/schema';
 import { formatDate, formatPrice, ORDER_STATUS_LABELS } from '../../lib/format';
-import { COUNTRIES, type CountryCode, type Currency } from '../../lib/countries';
+import { isCountry, type Currency } from '../../lib/countries';
+import Flag from '../ui/Flag.astro';
 
 interface Props {
   rows: (typeof orders.$inferSelect)[];
@@ -35,7 +36,7 @@ const { rows, empty = 'Aucune commande.', tint } = Astro.props;
                   {o.number}
                 </a>
                 {!o.erpSyncedAt && <span class="badge badge-sur-commande ml-2">ERP en attente</span>}
-                <span class="ml-2 text-xs font-bold text-muted" title={COUNTRIES[o.country as CountryCode]?.name}>{o.country}</span>
+                {isCountry(o.country) && <span class="ml-2 inline-flex align-middle"><Flag country={o.country} /></span>}
               </td>
               <td class="px-4 py-3">{formatDate(o.createdAt)}</td>
               <td class="px-4 py-3">

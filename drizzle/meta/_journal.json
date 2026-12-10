@@ -57,6 +57,13 @@
       "when": 1796828173029,
       "tag": "0007_promo_pays",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796899192140,
+      "tag": "0008_videos",
+      "breakpoints": true
     }
   ]
 }
