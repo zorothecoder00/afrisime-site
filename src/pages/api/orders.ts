@@ -7,6 +7,7 @@ import { quote } from '../../lib/checkout';
 import { db } from '../../lib/db';
 import type { Order } from '../../lib/integrations';
 import { notifyOrderPlaced } from '../../lib/notifications';
+import { reserveStock } from '../../lib/stock';
 import { findOrderByIdempotencyKey, PromoLimitError, pushOrderToErp, saveOrder } from '../../lib/orders';
 import { ONLINE_METHODS, PaymentError, startPayment } from '../../lib/payments/service';
 import { checkoutPaymentMethods, getSettings } from '../../lib/settings';
@@ -97,7 +98,11 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   // La commande est enregistrée : un échec de l'ERP, des notifications ou du prestataire ne la bloque pas.
   const [row] = await db.select().from(orders).where(eq(orders.number, order.number)).limit(1);
   await notifyOrderPlaced(order, accessToken).catch(console.error);
-  if (order.status === 'confirmee') await pushOrderToErp(row);
+  if (order.status === 'confirmee') {
+    // Stock du site déduit dès la confirmation (paiement à la livraison) ; payée en ligne : au paiement.
+    await reserveStock(row.id).catch(console.error);
+    await pushOrderToErp(row);
+  }
 
   let paymentUrl: string | undefined;
   if (order.status === 'en-attente-paiement' && ONLINE_METHODS.includes(order.paymentMethod)) {

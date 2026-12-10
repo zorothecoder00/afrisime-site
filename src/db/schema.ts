@@ -177,6 +177,8 @@ export const orders = pgTable(
     paidAt: timestamp('paid_at', { withTimezone: true }),
     /** Null tant que la commande n'a pas été transmise à l'ERP. */
     erpSyncedAt: timestamp('erp_synced_at', { withTimezone: true }),
+    /** Stock du site déduit pour cette commande (confirmée) ; remis à null si elle est annulée (stock rendu). */
+    stockReservedAt: timestamp('stock_reserved_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

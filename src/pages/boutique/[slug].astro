@@ -273,7 +273,7 @@ for (const f of p.features) {
       </p>
       <p class="mt-3 text-[15px] text-muted">{p.summary}</p>
 
-      <form class="mt-5" data-product-form data-product-id={product.id} data-restricted-types={hasRestrictedTypes ? '' : undefined} onsubmit="return false">
+      <form class="mt-5" data-product-form data-product-id={product.id} data-product-status={p.status} data-restricted-types={hasRestrictedTypes ? '' : undefined} onsubmit="return false">
         <!-- Mode de vente : à l'unité ou en gros (si le produit le propose) -->
         {modes.length > 1 && buyable && <div class="mb-4"><SaleModeSwitch modes={modes} /></div>}
 
@@ -336,6 +336,7 @@ for (const f of p.features) {
                     data-compare={v.compareAtPrice ?? ''}
                     data-type-prices={JSON.stringify(publicTypePrices(v))}
                     data-weight={v.weightKg}
+                    data-stock={p.status === 'sur-commande' ? '' : (v.stock ?? (p.variants.length === 1 ? (p.stock ?? '') : ''))}
                     data-label={v.label}
                     data-offers={variantOffers(v)}
                   />
@@ -374,9 +375,9 @@ for (const f of p.features) {
           <input type="radio" name="effective-mode" value="unite" class="hidden" checked aria-hidden="true" tabindex="-1" />
           <input type="radio" name="effective-mode" value="gros" class="hidden" aria-hidden="true" tabindex="-1" />
           <p class="flex items-center gap-2 text-sm">
-            <span class:list={['inline-block size-2 rounded-full', statusDot]} />
-            <strong>{STATUS_LABELS[p.status]}</strong>
-            <span class="text-muted">{statusNote}</span>
+            <span class:list={['inline-block size-2 rounded-full', statusDot]} data-stock-dot />
+            <strong data-stock-label>{STATUS_LABELS[p.status]}</strong>
+            <span class="text-muted" data-stock-note>{statusNote}</span>
           </p>
           <p class="w-full text-xs text-muted" data-qty-hint hidden></p>
         </div>
@@ -707,6 +708,31 @@ for (const f of p.features) {
     );
   }
 
+  // Disponibilité du format choisi (si son stock est connu) : épuisé, « Plus que N en stock » ou en stock.
+  const stockDot = document.querySelector<HTMLElement>('[data-stock-dot]');
+  const stockLabel = document.querySelector<HTMLElement>('[data-stock-label]');
+  const stockNote = document.querySelector<HTMLElement>('[data-stock-note]');
+  const initialStock = { dot: stockDot?.className, label: stockLabel?.textContent, note: stockNote?.textContent };
+  function renderStock(stock: number | null, enough: boolean) {
+    if (!stockDot || !stockLabel || !stockNote) return;
+    if (stock === null || form.dataset.productStatus !== 'disponible') {
+      stockDot.className = initialStock.dot ?? '';
+      stockLabel.textContent = initialStock.label ?? '';
+      stockNote.textContent = initialStock.note ?? '';
+      return;
+    }
+    const out = stock <= 0;
+    stockDot.className = `inline-block size-2 rounded-full ${out ? 'bg-danger' : 'bg-brand-600'}`;
+    stockLabel.textContent = out ? 'Ce format est épuisé' : 'Disponible';
+    stockNote.textContent = out
+      ? 'Choisissez un autre format ou revenez bientôt.'
+      : !enough
+        ? `Plus que ${stock} pièce${stock > 1 ? 's' : ''} : pas assez pour acheter ainsi.`
+        : stock <= 10
+          ? `Plus que ${stock} en stock.`
+          : 'En stock, prêt à être livré.';
+  }
+
   // Unités de gros du format choisi (boutons « Acheter en : Pièce · Carton de 24 pièces »).
   function renderUnits() {
     if (!unitsBox) return;
@@ -737,11 +763,18 @@ for (const f of p.features) {
     renderUnits();
     const offer = currentOffer();
     const unitName = mode === 'gros' ? ((offer as GrosData | undefined)?.unitName ?? 'pièce') : '';
-    // Quantités autorisées (dans l'unité choisie) ; boutons d'achat désactivés si le format n'est pas vendu ainsi.
+    // Stock du format choisi, en pièces (un carton de 24 en prend 24) : la quantité ne peut pas le dépasser.
+    const stock = input.dataset.stock === '' || input.dataset.stock === undefined ? null : Number(input.dataset.stock);
+    const perUnit = (offer as GrosData | undefined)?.perUnit ?? 1;
+    const stockMax = stock === null ? Infinity : Math.floor(stock / perUnit);
+    const enough = !!offer && stockMax >= offer.min;
+    renderStock(stock, enough);
+    // Quantités autorisées (dans l'unité choisie) ; boutons d'achat désactivés si le format n'est pas vendu ainsi ou épuisé.
     if (qty) {
+      const max = Math.min(offer?.max ?? 999, enough ? stockMax : 999);
       qty.min = String(offer?.min ?? 1);
-      qty.max = String(offer?.max ?? 999);
-      qty.value = String(clampQuantity(Number(qty.value), offer ?? { min: 1, max: 999 }));
+      qty.max = String(max);
+      qty.value = String(clampQuantity(Number(qty.value), { min: offer?.min ?? 1, max }));
     }
     renderTierPrice();
     if (qtyHint) {
@@ -749,7 +782,7 @@ for (const f of p.features) {
       qtyHint.hidden = !parts.length && mode !== 'gros';
       qtyHint.textContent = mode === 'gros' ? `Quantité en ${plural(unitName, 2)}${parts.length ? ` : ${parts.join(', ')}` : ''}.` : parts.length ? `Quantité par commande : ${parts.join(', ')}.` : '';
     }
-    form.querySelectorAll<HTMLButtonElement>('[data-add-to-cart]').forEach((b) => (b.disabled = !offer));
+    form.querySelectorAll<HTMLButtonElement>('[data-add-to-cart]').forEach((b) => (b.disabled = !enough));
     // Remises (prix barrés) et fourchette des prix à l'unité : masquées en gros.
     form.querySelectorAll<HTMLElement>('[data-unit-only]').forEach((el) => (el.hidden = mode !== 'unite'));
     if (weightEl) weightEl.textContent = `${input.dataset.weight} kg`;

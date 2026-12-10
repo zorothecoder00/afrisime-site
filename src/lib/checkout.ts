@@ -58,6 +58,8 @@ export async function quote(input: {
   const problems: string[] = [];
   let invalid = false;
 
+  // Pièces déjà prises dans le stock de chaque format par les lignes précédentes (unité et gros du même format).
+  const usedPieces = new Map<string, number>();
   for (const entry of Array.isArray(input.items) ? input.items.slice(0, MAX_LINES) : []) {
     const product = byId.get(String(entry?.productId));
     // Identifiant au panier : format, mode de vente et unité de gros (« 25kg », « 25kg@gros », « 33cl@gros~carton »).
@@ -78,6 +80,24 @@ export async function quote(input: {
     if (quantity < offer.min || quantity > offer.max) {
       quantity = clampQuantity(quantity, offer);
       problems.push(`« ${product.data.name} – ${offer.label} » : quantité ajustée à ${quantity} (autorisé : ${offer.min} à ${offer.max}).`);
+    }
+    // Stock du format, en pièces (communiqué par AfriGes, déduit des commandes du site) ; un carton de 24
+    // compte pour 24 pièces. « Sur commande » ou stock inconnu : pas de limite.
+    const available = product.data.status === 'sur-commande' ? null : (variant.stock ?? (product.data.variants.length === 1 ? product.data.stock : null));
+    if (available !== null && available !== undefined) {
+      const perUnit = offer.perUnit ?? 1;
+      const key = `${product.id}|${variant.id}`;
+      const left = available - (usedPieces.get(key) ?? 0);
+      const maxQty = Math.min(offer.max, Math.floor(left / perUnit));
+      if (maxQty < offer.min) {
+        problems.push(`« ${product.data.name} – ${offer.label} » : plus assez de stock, retiré du panier.`);
+        continue;
+      }
+      if (quantity > maxQty) {
+        quantity = maxQty;
+        problems.push(`« ${product.data.name} – ${offer.label} » : plus que ${maxQty} disponible${maxQty > 1 ? 's' : ''}, quantité ajustée.`);
+      }
+      usedPieces.set(key, (usedPieces.get(key) ?? 0) + quantity * perUnit);
     }
     const unit = offer.mode === 'unite';
     lines.push({

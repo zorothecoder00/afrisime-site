@@ -20,6 +20,7 @@ import { eq } from 'drizzle-orm';
 import { products } from '../../../db/schema';
 import { audit } from '../../../lib/audit';
 import { invalidateCatalog } from '../../../lib/catalog';
+import { pendingPieces } from '../../../lib/stock';
 import { PRODUCT_STATUSES } from '../../../lib/catalog-admin';
 import { db } from '../../../lib/db';
 import { erpWebhookConfigured, isErpAuthorized } from '../../../lib/erp-auth';
@@ -41,7 +42,10 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
   if (!Array.isArray(body.items) || body.items.length > MAX_ITEMS) return json({ error: `« items » : tableau de ${MAX_ITEMS} éléments au plus.` }, 422);
 
-  const all = await db.select({ id: products.id, sku: products.sku, status: products.status, variants: products.variants }).from(products);
+  const [all, pending] = await Promise.all([
+    db.select({ id: products.id, sku: products.sku, status: products.status, variants: products.variants }).from(products),
+    pendingPieces(),
+  ]);
   const bySku = new Map(all.map((p) => [p.sku, p]));
   const changed = new Map<string, Partial<typeof products.$inferInsert>>();
   const unknown: string[] = [];
@@ -70,7 +74,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
             if (next.compareAtPrice !== undefined && next.compareAtPrice <= p) delete next.compareAtPrice;
             if (next.proPrice !== undefined && next.proPrice >= p) delete next.proPrice;
           }
-          if (typeof item.stock === 'number' && Number.isFinite(item.stock) && item.stock >= 0) next.stock = Math.floor(item.stock);
+          // Stock AfriGes moins les commandes du site confirmées mais pas encore expédiées (pas encore sorties du dépôt).
+          if (typeof item.stock === 'number' && Number.isFinite(item.stock) && item.stock >= 0) next.stock = Math.max(0, Math.floor(item.stock) - (pending.get(`${product.id}|${v.id}`) ?? 0));
           return next;
         });
         patch.variants = variants;

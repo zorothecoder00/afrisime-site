@@ -7,6 +7,7 @@ import { db } from './db';
 import { sendOrderToErp, type Order } from './integrations';
 import { notifyOrderStatus } from './notifications';
 import { consumePromo } from './promotions';
+import { syncStockForOrder } from './stock';
 import { offerFor, parseCartVariantId } from './sale-modes';
 
 type OrderRow = typeof orders.$inferSelect;
@@ -211,11 +212,13 @@ export async function setOrderStatus(
   });
 }
 
-/** Suite d'un changement de statut : notification du client et transmission à l'ERP si besoin. */
+/** Suite d'un changement de statut : notification du client, stock du site et transmission à l'ERP si besoin. */
 export async function afterStatusChange(number: string) {
   const [row] = await db.select().from(orders).where(eq(orders.number, number)).limit(1);
   if (!row) return;
   await notifyOrderStatus({ number, phone: row.customer.phone, email: row.customer.email, status: row.status, accessToken: row.accessToken }).catch(console.error);
+  // Stock du site : déduit à la confirmation, rendu à l'annulation (src/lib/stock.ts).
+  await syncStockForOrder(row.id, row.status).catch(console.error);
   if (row.status === 'confirmee') await pushOrderToErp(row);
 }
 

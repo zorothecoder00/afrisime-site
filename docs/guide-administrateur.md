@@ -118,16 +118,24 @@ Les modifications sont visibles sur le site **en moins d'une minute** (photos co
 
 Les montants se saisissent ensuite dans chaque produit (colonne du type dans *Formats et prix*). Sur la fiche produit, le client voit les prix des types qui lui sont ouverts. À la commande, il choisit le type de prix si **tous** les articles de son panier ont ce prix ; le total est recalculé par le serveur. Le type choisi figure sur la commande, dans les e-mails et dans l'export CSV. Supprimer un type retire ses prix du site (les commandes passées gardent son nom).
 
-**Ce qu'AfriGes met à jour** (chaque jour à 5 h 15, pour les formats qui ont une Réf. AfriGes) :
+**Ce qu'AfriGes met à jour** (chaque heure, pour les formats qui ont une Réf. AfriGes) :
 
 | Mis à jour par AfriGes | Toujours saisi ici, par l'équipe du site |
 |---|---|
 | Prix à l'unité (colonne « Prix ») du Togo | Prix barré, prix pro, types de prix (crédit…) |
-| Stock du format (stock du dépôt central) ; le stock du produit est la somme de ses formats | Paliers de prix de gros |
+| Stock du format, en pièces (stock du dépôt central, moins les commandes du site pas encore expédiées) ; le stock du produit est la somme de ses formats | Paliers de prix de gros |
 | Produit « temporairement indisponible » à stock 0, de nouveau disponible au retour du stock | Quantités min / max |
 | | Prix du Bénin et du Ghana |
 
 Une modification du prix à l'unité faite ici est donc remplacée le lendemain par celui d'AfriGes : changez-le dans AfriGes. Quand le prix à l'unité change, vérifiez que les paliers de gros restent cohérents. Le prix barré ou le prix pro qui ne serait plus cohérent avec le nouveau prix est retiré automatiquement.
+
+**Stock et disponibilité** (formats avec un stock connu, c'est-à-dire reliés à AfriGes, ou produit à un seul format avec un stock saisi) :
+
+- **Fiche produit** : la disponibilité suit le **format choisi** : « Ce format est épuisé », « Plus que 8 en stock », ou « En stock, prêt à être livré ». La quantité ne peut pas dépasser le stock ; un carton de 24 en prend 24 pièces. Les boutons d'achat se désactivent si le stock ne suffit pas.
+- **Panier et commande** : une quantité supérieure au stock est ramenée au maximum disponible (« plus que 12 disponibles, quantité ajustée »), ou l'article est retiré s'il n'en reste pas assez.
+- **Commande confirmée** (payée, payable à la livraison ou validée par l'équipe) : son stock est **déduit aussitôt** sur le site ; une commande **annulée** avant expédition le rend. À la synchro AfriGes suivante, le stock reçu est diminué des commandes du site pas encore expédiées (AfriGes ne les sort du dépôt qu'à la validation du bon de sortie).
+- Un produit « Sur commande » n'est pas limité par le stock. À 0, un produit disponible passe « Temporairement indisponible » ; il redevient disponible quand le stock revient.
+- **Synchro** : chaque heure (GitHub Actions) et chaque nuit (Vercel). L'offre gratuite de Vercel n'autorise qu'une tâche planifiée par jour, d'où le relais horaire par GitHub.
 
 ### Pays : Togo, Bénin, Ghana
 
