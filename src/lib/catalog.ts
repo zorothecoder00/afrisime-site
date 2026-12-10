@@ -164,9 +164,9 @@ export function variantForCountry(v: ProductVariant, country: CountryCode): Prod
   const baseGros = base.sale?.gros;
   // Paliers au prix du pays ; ancien prix de gros unique du pays : un seul palier.
   const tiers = baseGros?.tiers?.length
-    ? baseGros.tiers.flatMap((t) => {
-        const price = t.byCountry?.[code] ?? (code === 'BJ' ? t.price : undefined);
-        return price ? [{ min: t.min, price }] : [];
+    ? baseGros.tiers.flatMap(({ byCountry: tierPrices, ...t }) => {
+        const price = tierPrices?.[code] ?? (code === 'BJ' ? t.price : undefined);
+        return price ? [{ ...t, price }] : [];
       })
     : local.grosPrice
       ? [{ min: grosTiers(baseGros)[0]?.min ?? 1, price: local.grosPrice }]

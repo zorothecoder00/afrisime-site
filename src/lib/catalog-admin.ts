@@ -1,7 +1,7 @@
 // Lecture et validation du formulaire produit du back-office.
 import type { ProductFeature, ProductVariant, products } from '../db/schema';
 import { bool, int, isSlug, optionalStr, rows, slugify, str } from './admin';
-import { MAX_QTY, type SaleOption } from './sale-modes';
+import { MAX_QTY, unitKey, type SaleOption } from './sale-modes';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from './countries';
 import { parseAmount } from './format';
 
@@ -21,9 +21,11 @@ function positiveInt(value: string | undefined) {
 export const MAX_GROS_TIERS = 6;
 
 /**
- * Lit la vente à l'unité (quantités min / max) et la vente en gros d'un format : paliers « dès N
- * pièces, P par pièce » (champs gros_min_k, gros_price_k, et gros_bj_k / gros_gh_k pour le Bénin et
- * le Ghana), quantité maximale gros_max. Renvoie un message d'erreur éventuel.
+ * Lit la vente à l'unité (quantités min / max) et la grille des paliers de gros d'un format : pour
+ * chaque palier k, à partir de (gros_min_k), unité vendue (gros_unit_k : pièce, carton, sac…), pièces
+ * par unité (gros_per_k), jusqu'à (gros_max_k, facultatif), prix d'une unité (gros_price_k),
+ * équivalent (gros_eq_k, texte libre), et prix du Bénin / du Ghana (gros_bj_k / gros_gh_k).
+ * Renvoie un message d'erreur éventuel.
  */
 function parseSale(r: Record<string, string>, variant: ProductVariant, countries: CountryCode[]): string | undefined {
   const sale: NonNullable<ProductVariant['sale']> = {};
@@ -35,34 +37,52 @@ function parseSale(r: Record<string, string>, variant: ProductVariant, countries
   if (uMax !== undefined && uMax > MAX_QTY) return `à l’unité, quantité maximale limitée à ${MAX_QTY}.`;
   if (uMin !== undefined || uMax !== undefined) sale.unite = Object.fromEntries(Object.entries({ min: uMin, max: uMax }).filter(([, v]) => v !== undefined));
 
-  // Gros : paliers
+  // Gros : grille de paliers
   const tiers: NonNullable<SaleOption['tiers']> = [];
   for (let k = 1; k <= MAX_GROS_TIERS; k++) {
     const min = positiveInt(r[`gros_min_${k}`]);
+    const max = positiveInt(r[`gros_max_${k}`]);
     const price = positiveInt(r[`gros_price_${k}`]);
+    const perUnitRaw = positiveInt(r[`gros_per_${k}`]);
+    const unit = (r[`gros_unit_${k}`] ?? '').trim().toLowerCase().slice(0, 30);
+    const equivalent = (r[`gros_eq_${k}`] ?? '').trim().slice(0, 80);
     const bj = countries.includes('BJ') ? parseAmount(r[`gros_bj_${k}`], currencyOf('BJ')) : undefined;
     const gh = countries.includes('GH') ? parseAmount(r[`gros_gh_${k}`], currencyOf('GH')) : undefined;
-    if (min === undefined && price === undefined && bj === undefined && gh === undefined) continue;
-    if ([min, price, bj, gh].some((n) => Number.isNaN(n))) return `gros, palier ${k} : nombres invalides.`;
-    if (min === undefined || price === undefined) return `gros, palier ${k} : indiquez le nombre de pièces et le prix par pièce au Togo.`;
-    if ((bj !== undefined && !(bj > 0)) || (gh !== undefined && !(gh > 0))) return `gros, palier ${k} : les prix doivent être positifs.`;
+    if ([min, max, price, perUnitRaw, bj, gh].every((n) => n === undefined) && !equivalent) continue; // ligne vide (l'unité seule ne compte pas)
+    if ([min, max, price, perUnitRaw, bj, gh].some((n) => Number.isNaN(n))) return `palier ${k} : nombres invalides (entiers positifs).`;
+    if (min === undefined || price === undefined) return `palier ${k} : indiquez « À partir de » et le prix.`;
+    if (max !== undefined && max < min) return `palier ${k} : « Jusqu'à » est plus petit que « À partir de ».`;
+    if (max !== undefined && max > MAX_QTY) return `palier ${k} : « Jusqu'à » est limité à ${MAX_QTY}.`;
+    const unitName = unit || 'pièce';
+    const perUnit = unitKey(unitName) === 'piece' ? 1 : (perUnitRaw ?? 1);
+    if ((bj !== undefined && !(bj > 0)) || (gh !== undefined && !(gh > 0))) return `palier ${k} : les prix doivent être positifs.`;
     const byCountry = Object.fromEntries(Object.entries({ BJ: bj, GH: gh }).filter(([, v]) => v !== undefined)) as Partial<Record<'BJ' | 'GH', number>>;
-    tiers.push({ min, price, ...(Object.keys(byCountry).length ? { byCountry } : {}) });
+    tiers.push({
+      min,
+      ...(max !== undefined ? { max } : {}),
+      unit: unitName,
+      perUnit,
+      price,
+      ...(equivalent ? { equivalent } : {}),
+      ...(Object.keys(byCountry).length ? { byCountry } : {}),
+    });
   }
-  const gMax = positiveInt(r.gros_max);
-  if (Number.isNaN(gMax)) return 'gros : la quantité maximale doit être un nombre entier positif.';
-  if (tiers.length) {
-    tiers.sort((a, b) => a.min - b.min);
-    for (let i = 1; i < tiers.length; i++) {
-      if (tiers[i].min === tiers[i - 1].min) return `gros : deux paliers commencent à ${tiers[i].min} pièces.`;
-      if (!(tiers[i].price < tiers[i - 1].price)) return `gros : le prix par pièce doit baisser quand la quantité augmente (palier dès ${tiers[i].min} pièces).`;
+  // Par unité : même nombre de pièces, plages sans chevauchement, prix en baisse.
+  const byUnit = new Map<string, typeof tiers>();
+  for (const t of tiers) byUnit.set(unitKey(t.unit!), [...(byUnit.get(unitKey(t.unit!)) ?? []), t]);
+  for (const list of byUnit.values()) {
+    list.sort((a, b) => a.min - b.min);
+    const name = list[0].unit!;
+    if (list.some((t) => t.perUnit !== list[0].perUnit)) return `« ${name} » : le nombre de pièces par ${name} doit être le même dans tous ses paliers.`;
+    for (let i = 1; i < list.length; i++) {
+      const prev = list[i - 1];
+      const cur = list[i];
+      if (cur.min === prev.min) return `« ${name} » : deux paliers commencent à ${cur.min}.`;
+      if (prev.max !== undefined && cur.min <= prev.max) return `« ${name} » : le palier qui commence à ${cur.min} chevauche le précédent (jusqu'à ${prev.max}).`;
+      if (!(cur.price < prev.price)) return `« ${name} » : le prix doit baisser quand la quantité augmente (palier à partir de ${cur.min}).`;
     }
-    if (gMax !== undefined && gMax < tiers[0].min) return 'gros : la quantité maximale est inférieure au premier palier.';
-    if (gMax !== undefined && gMax > MAX_QTY) return `gros : quantité maximale limitée à ${MAX_QTY}.`;
-    sale.gros = { tiers, ...(gMax !== undefined ? { max: gMax } : {}) };
-  } else if (gMax !== undefined) {
-    return 'gros : ajoutez au moins un palier (nombre de pièces et prix), ou videz la quantité maximale.';
   }
+  if (tiers.length) sale.gros = { tiers };
   if (Object.keys(sale).length) variant.sale = sale;
 }
 
