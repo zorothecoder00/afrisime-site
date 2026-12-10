@@ -149,6 +149,15 @@ Au-dessus des zones de texte long (texte des articles, description des produits,
 
 Dans la zone, la mise en forme apparaît sous forme de petits repères (`**gras**`, `++souligné++`, `- liste`…) : c'est normal, ils sont remplacés par la mise en forme sur le site.
 
+### Avis clients
+
+Les clients **connectés** notent un produit de **1 à 5 étoiles**, avec un commentaire facultatif, depuis sa fiche dans la boutique (rubrique **Avis clients**, en bas de la fiche). Un client a un seul avis par produit, qu'il peut modifier ou retirer.
+
+- **Achat vérifié** : si le client a commandé le produit (commande confirmée, en préparation, expédiée ou livrée), son avis est **publié directement**, avec la mention « Achat vérifié ».
+- Sinon, l'avis attend votre validation dans **Avis clients** (menu du back-office ; le tableau de bord affiche le nombre d'avis à valider). **Publier** l'affiche, **Refuser** le masque (le client peut le modifier : il revient alors à valider), **Supprimer** l'efface. Un avis modifié repasse par les mêmes règles.
+- Sur le site : la **note moyenne** (étoiles) sous le nom du produit et sur les cartes de la boutique ; sur la fiche, la note sur 5, la répartition par nombre d'étoiles et les avis publiés (prénom et initiale du client, date). Sans avis, les étoiles sont vides (« Pas encore d'avis »). La note est aussi transmise aux moteurs de recherche.
+- Droits : super administrateur, e-commerce manager et service client.
+
 ## 7. Publier des contenus
 
 **Contenus** gère les articles de la section Média (actualités, conseils, vidéos, événements, communiqués) (onglet **Articles & médias**) et les **pages légales** (onglet **Pages légales** : CGV, mentions légales, confidentialité, livraison & retours, cookies). Les textes des pages principales (accueil, Qui sommes-nous, B2B…) se modifient dans **Textes du site**, pas ici.

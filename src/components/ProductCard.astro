@@ -135,7 +135,20 @@ const buyable = canBuyOnline(product);
         ))
       )
     }
-    {p.sold > 0 && <p class="text-[13px] text-muted">{p.sold.toLocaleString('fr-FR')} vendu{p.sold > 1 ? 's' : ''}</p>}
+    {
+      (p.sold > 0 || p.rating) && (
+        <p class="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
+          {p.rating && (
+            <span class="inline-flex items-center gap-0.5" aria-label={`Note : ${p.rating.average.toLocaleString('fr-FR')} sur 5 (${p.rating.count} avis)`}>
+              <span class="text-accent-500" aria-hidden="true">★</span>
+              <strong class="text-ink">{p.rating.average.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</strong>
+              <span>({p.rating.count})</span>
+            </span>
+          )}
+          {p.sold > 0 && <span>{p.sold.toLocaleString('fr-FR')} vendu{p.sold > 1 ? 's' : ''}</span>}
+        </p>
+      )
+    }
 
     <p class="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted">
       <Icon name="check" size={14} class="text-brand-600" />

@@ -22,6 +22,8 @@ import { findRedirect } from '../../lib/redirects';
 import { activeZones, commerceOf, contactLinks, getSettings } from '../../lib/settings';
 import { renderRichText } from '../../lib/markdown';
 import { playableVideos } from '../../lib/videos';
+import { MAX_COMMENT, productReviewsOf } from '../../lib/reviews';
+import { formatDate } from '../../lib/format';
 
 const country = Astro.locals.country;
 const currency = currencyOf(country);
@@ -42,6 +44,9 @@ const settings = await getSettings();
 const links = contactLinks(settings.contact);
 const p = product.data;
 const videos = playableVideos(p.videos);
+// Avis clients publiés (la note moyenne vient du catalogue).
+const reviews = await productReviewsOf(product.id);
+const rating = p.rating;
 const category = categoryOf(product);
 const brand = brandOf(product);
 const defaultVariant = lowestVariant(product);
@@ -100,6 +105,18 @@ const jsonLd = {
     availability,
     url,
   })),
+  ...(p.rating?.count
+    ? {
+        aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating.average, reviewCount: p.rating.count, bestRating: 5, worstRating: 1 },
+        review: reviews.list.slice(0, 10).map((r) => ({
+          '@type': 'Review',
+          author: { '@type': 'Person', name: r.authorName },
+          datePublished: r.createdAt.toISOString().slice(0, 10),
+          reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+          ...(r.comment ? { reviewBody: r.comment } : {}),
+        })),
+      }
+    : {}),
 };
 const breadcrumbLd = {
   '@context': 'https://schema.org',
@@ -227,7 +244,7 @@ for (const f of p.features) {
         )
       }
       <h1 id="titre-produit" class="text-xl font-bold leading-snug !text-ink sm:text-2xl">{p.name}</h1>
-      <Stars class="mt-1.5" />
+      <a href="#avis" class="mt-1.5 inline-block hover:opacity-80"><Stars rating={rating?.average} count={rating?.count} /></a>
       <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
         {p.sold > 0 && <span><strong class="text-ink">{p.sold.toLocaleString('fr-FR')}</strong> vendu{p.sold > 1 ? 's' : ''}</span>}
         {p.sold > 0 && <span aria-hidden="true">·</span>}
@@ -444,6 +461,7 @@ for (const f of p.features) {
         <a href="#livraison" class="whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-muted hover:text-brand-700">Emballage & livraison</a>
         <a href="#description" class="whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-muted hover:text-brand-700">Description</a>
         {videos.length > 0 && <a href="#videos" class="whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-muted hover:text-brand-700">Vidéos</a>}
+        <a href="#avis" class="whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-muted hover:text-brand-700">Avis ({rating?.count ?? 0})</a>
       </nav>
 
       <h2 id="attributs" class="mt-8 scroll-mt-28 text-xl">Attributs clés</h2>
@@ -500,6 +518,76 @@ for (const f of p.features) {
           </>
         )
       }
+
+      <!-- Avis clients : note moyenne, répartition, avis publiés, puis formulaire (rempli par le script : la page est la même pour tous). -->
+      <h2 id="avis" class="mt-10 scroll-mt-28 text-xl">Avis clients</h2>
+      <div class="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div class="rounded-2xl border border-line bg-canvas p-5">
+          <p class="text-4xl font-extrabold text-ink">{rating ? rating.average.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '–'}<span class="text-lg font-semibold text-muted"> / 5</span></p>
+          <Stars rating={rating?.average} count={rating?.count} class="mt-1" />
+          <ul class="mt-4 space-y-1.5 text-sm" aria-label="Répartition des notes">
+            {reviews.distribution.map((d) => (
+              <li class="grid grid-cols-[4.5rem_1fr_2rem] items-center gap-2" title={`${d.count} avis à ${d.rating} étoile${d.rating > 1 ? 's' : ''}`}>
+                <span>{d.rating} étoile{d.rating > 1 ? 's' : ''}</span>
+                <span class="h-2 rounded-full bg-line/60"><span class="block h-2 rounded-full bg-accent-500" style={`width:${rating?.count ? (d.count / rating.count) * 100 : 0}%`} /></span>
+                <span class="text-right tabular-nums text-muted">{d.count}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div class="mt-5 border-t border-line pt-4" data-review-box data-product-id={product.id}>
+            <p class="font-bold text-ink">Donnez votre avis</p>
+            <p class="mt-1 text-sm text-muted" data-review-login>
+              <a href={`/compte/connexion?retour=${encodeURIComponent(`${productUrl(product)}#avis`)}`} class="font-semibold text-brand-700 underline">Connectez-vous</a> pour noter ce produit.
+            </p>
+            <form class="mt-2 space-y-3" data-review-form hidden>
+              <fieldset>
+                <legend class="text-sm font-semibold">Votre note</legend>
+                <div class="mt-1 flex flex-row-reverse justify-end gap-1" data-review-stars>
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <>
+                      <input type="radio" name="rating" value={n} id={`note-${n}`} class="peer sr-only" required />
+                      <label for={`note-${n}`} class="cursor-pointer text-3xl leading-none text-line transition peer-checked:text-accent-500 hover:text-accent-500 [&:hover~label]:text-accent-500 peer-checked:[&~label]:text-accent-500" title={`${n} étoile${n > 1 ? 's' : ''}`}>
+                        ★<span class="sr-only">{n} étoile{n > 1 ? 's' : ''}</span>
+                      </label>
+                    </>
+                  ))}
+                </div>
+              </fieldset>
+              <label class="block">
+                <span class="text-sm font-semibold">Votre commentaire <span class="font-normal text-muted">(facultatif)</span></span>
+                <textarea name="comment" rows="4" maxlength={MAX_COMMENT} class="input mt-1" placeholder="Qualité, goût, emballage, livraison…"></textarea>
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="btn btn-primary btn-sm" data-review-submit>Publier mon avis</button>
+                <button type="button" class="btn btn-ghost btn-sm text-danger" data-review-delete hidden>Retirer mon avis</button>
+              </div>
+              <p class="text-xs text-muted" data-review-note></p>
+              <p class="text-sm font-semibold" role="status" data-review-message></p>
+            </form>
+          </div>
+        </div>
+
+        <div>
+          {reviews.list.length === 0 ? (
+            <p class="rounded-2xl border border-dashed border-line p-6 text-center text-muted">Aucun avis pour le moment. Soyez le premier à donner le vôtre !</p>
+          ) : (
+            <ul class="space-y-4">
+              {reviews.list.map((r) => (
+                <li class="rounded-2xl border border-line bg-white p-4">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Stars rating={r.rating} count={1} class="[&>span:last-child]:hidden" />
+                    <span class="font-semibold text-ink">{r.authorName}</span>
+                    {r.verified && <span class="badge badge-populaire">Achat vérifié</span>}
+                    <time class="text-sm text-muted" datetime={r.createdAt.toISOString()}>{formatDate(r.createdAt)}</time>
+                  </div>
+                  {r.comment && <p class="mt-2 whitespace-pre-line text-[15px] text-ink">{r.comment}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
 
       <div class="mt-8 flex flex-col gap-3 rounded-2xl bg-brand-900 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -710,4 +798,71 @@ for (const f of p.features) {
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
 
   track('view_item', { item_id: productId });
+</script>
+
+<script>
+  // Avis : la page est la même pour tous (cache) ; l'état du visiteur (connecté, avis déjà donné) est lu ici.
+  const box = document.querySelector<HTMLElement>('[data-review-box]');
+  if (box) {
+    const productId = box.dataset.productId!;
+    const form = box.querySelector<HTMLFormElement>('[data-review-form]')!;
+    const login = box.querySelector<HTMLElement>('[data-review-login]')!;
+    const note = box.querySelector<HTMLElement>('[data-review-note]')!;
+    const message = box.querySelector<HTMLElement>('[data-review-message]')!;
+    const submit = box.querySelector<HTMLButtonElement>('[data-review-submit]')!;
+    const remove = box.querySelector<HTMLButtonElement>('[data-review-delete]')!;
+    type Mine = { loggedIn: boolean; review?: { rating: number; comment: string; status: string } | null; verified?: boolean };
+
+    const say = (text: string, ok = true) => {
+      message.textContent = text;
+      message.className = `text-sm font-semibold ${ok ? 'text-brand-700' : 'text-danger'}`;
+    };
+
+    fetch(`/api/reviews?productId=${encodeURIComponent(productId)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Mine>) : null))
+      .then((mine) => {
+        if (!mine?.loggedIn) return;
+        login.hidden = true;
+        form.hidden = false;
+        note.textContent = mine.verified
+          ? 'Vous avez commandé ce produit : votre avis sera publié avec la mention « Achat vérifié ».'
+          : 'Votre avis sera publié après vérification par notre équipe.';
+        if (mine.review) {
+          form.querySelector<HTMLInputElement>(`input[name="rating"][value="${mine.review.rating}"]`)!.checked = true;
+          form.querySelector<HTMLTextAreaElement>('textarea[name="comment"]')!.value = mine.review.comment;
+          submit.textContent = 'Modifier mon avis';
+          remove.hidden = false;
+          if (mine.review.status === 'en-attente') say('Votre avis est en attente de vérification.');
+          if (mine.review.status === 'refuse') say('Votre avis n’a pas été publié. Vous pouvez le modifier.', false);
+        }
+      })
+      .catch(() => {});
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      submit.disabled = true;
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, rating: Number(data.get('rating')), comment: String(data.get('comment') ?? '') }),
+      }).catch(() => null);
+      submit.disabled = false;
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) return say(body.error ?? 'Envoi impossible, réessayez.', false);
+      submit.textContent = 'Modifier mon avis';
+      remove.hidden = false;
+      say(body.status === 'publie' ? 'Merci ! Votre avis est publié (il apparaît dans la minute).' : 'Merci ! Votre avis sera publié après vérification.');
+    });
+
+    remove.addEventListener('click', async () => {
+      if (!confirm('Retirer votre avis sur ce produit ?')) return;
+      const res = await fetch('/api/reviews', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId }) }).catch(() => null);
+      if (!res?.ok) return say('Impossible de retirer l’avis, réessayez.', false);
+      form.reset();
+      remove.hidden = true;
+      submit.textContent = 'Publier mon avis';
+      say('Votre avis a été retiré.');
+    });
+  }
 </script>

@@ -1,0 +1,106 @@
+---
+// Avis clients : à valider (clients sans achat vérifié), publiés, refusés. L'équipe publie, refuse ou
+// supprime un avis. Les avis après un achat vérifié sont publiés directement (src/lib/reviews.ts).
+import { count, desc, eq } from 'drizzle-orm';
+import AdminLayout from '../../components/AdminLayout.astro';
+import Stars from '../../components/ui/Stars.astro';
+import { productReviews, products, user as users } from '../../db/schema';
+import { str } from '../../lib/admin';
+import { audit } from '../../lib/audit';
+import { invalidateCatalog } from '../../lib/catalog';
+import { db } from '../../lib/db';
+import { formatDateTime } from '../../lib/format';
+import { REVIEW_STATUS_LABELS, type ReviewStatus } from '../../lib/reviews';
+import { can } from '../../lib/roles';
+import { cardTint } from '../../lib/tints';
+
+const me = Astro.locals.user!;
+if (!can(me.role, { catalog: ['update'] }) && !can(me.role, { order: ['update'] })) return new Response('Accès refusé.', { status: 403 });
+
+const STATUSES = Object.keys(REVIEW_STATUS_LABELS) as ReviewStatus[];
+const status: ReviewStatus = STATUSES.find((s) => s === Astro.url.searchParams.get('statut')) ?? 'en-attente';
+let notice = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = str(form, 'id', 60);
+  const action = str(form, 'action');
+  const [review] = await db.select().from(productReviews).where(eq(productReviews.id, id)).limit(1);
+  if (review) {
+    if (action === 'publier' || action === 'refuser') {
+      await db
+        .update(productReviews)
+        .set({ status: action === 'publier' ? 'publie' : 'refuse', moderatedBy: me.id, updatedAt: new Date() })
+        .where(eq(productReviews.id, id));
+      notice = action === 'publier' ? 'Avis publié.' : 'Avis refusé : il n’est pas affiché sur le site.';
+    }
+    if (action === 'supprimer') {
+      await db.delete(productReviews).where(eq(productReviews.id, id));
+      notice = 'Avis supprimé.';
+    }
+    await audit({ actorId: me.id, action: `avis-${action}`, target: review.productId, details: { note: review.rating }, ipAddress: Astro.clientAddress });
+    invalidateCatalog();
+  }
+}
+
+const [rows, counts] = await Promise.all([
+  db
+    .select({ review: productReviews, productName: products.name, productSlug: products.slug, email: users.email })
+    .from(productReviews)
+    .innerJoin(products, eq(products.id, productReviews.productId))
+    .innerJoin(users, eq(users.id, productReviews.userId))
+    .where(eq(productReviews.status, status))
+    .orderBy(desc(productReviews.updatedAt))
+    .limit(200),
+  db.select({ status: productReviews.status, n: count() }).from(productReviews).groupBy(productReviews.status),
+]);
+const countOf = (s: ReviewStatus) => counts.find((c) => c.status === s)?.n ?? 0;
+---
+
+<AdminLayout title="Avis clients">
+  <p class="max-w-3xl text-sm text-muted">
+    Les clients connectés notent un produit (1 à 5 étoiles) et peuvent laisser un commentaire, depuis sa fiche dans la boutique. Un avis de client qui a
+    <strong>commandé le produit</strong> est publié directement, avec la mention « Achat vérifié » ; les autres attendent ici votre validation. Un avis refusé
+    n'apparaît pas sur le site ; le client peut le modifier, il revient alors à valider.
+  </p>
+
+  <nav class="mt-5 flex flex-wrap gap-2" aria-label="Avis par statut">
+    {
+      STATUSES.map((s) => (
+        <a href={`?statut=${s}`} class:list={['btn btn-sm', s === status ? 'btn-primary' : 'btn-secondary']} aria-current={s === status ? 'page' : undefined}>
+          {REVIEW_STATUS_LABELS[s]} ({countOf(s)})
+        </a>
+      ))
+    }
+  </nav>
+
+  {notice && <p class="mt-4 rounded-lg bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-800" role="status">{notice}</p>}
+
+  {
+    rows.length === 0 ? (
+      <p class:list={['card mt-6 p-8 text-center text-muted', cardTint(0)]}>Aucun avis « {REVIEW_STATUS_LABELS[status].toLowerCase()} ».</p>
+    ) : (
+      <ul class="mt-6 space-y-3">
+        {rows.map(({ review: r, productName, productSlug, email }, i) => (
+          <li class:list={['card p-4', cardTint(i)]}>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Stars rating={r.rating} count={1} class="[&>span:last-child]:hidden" />
+              <a href={`/boutique/${productSlug}#avis`} target="_blank" class="font-semibold text-brand-800 underline">{productName}</a>
+              {r.verified && <span class="badge badge-populaire">Achat vérifié</span>}
+            </div>
+            <p class="mt-1 text-sm text-muted">
+              {r.authorName} · {email} · {formatDateTime(r.updatedAt)}
+            </p>
+            {r.comment ? <p class="mt-2 whitespace-pre-line">{r.comment}</p> : <p class="mt-2 text-sm italic text-muted">Note sans commentaire.</p>}
+            <form method="post" class="mt-3 flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={r.id} />
+              {r.status !== 'publie' && <button name="action" value="publier" class="btn btn-primary btn-sm">Publier</button>}
+              {r.status !== 'refuse' && <button name="action" value="refuser" class="btn btn-secondary btn-sm">Refuser</button>}
+              <button name="action" value="supprimer" class="btn btn-ghost btn-sm text-danger" onclick="return confirm('Supprimer définitivement cet avis ?')">Supprimer</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</AdminLayout>

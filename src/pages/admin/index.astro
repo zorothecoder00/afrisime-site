@@ -6,7 +6,7 @@ import { cardTint } from '../../lib/tints';
 import AdminLayout from '../../components/AdminLayout.astro';
 import LeadsTable from '../../components/admin/LeadsTable.astro';
 import OrdersTable from '../../components/admin/OrdersTable.astro';
-import { contents, leads, orders, products, user as users } from '../../db/schema';
+import { contents, leads, orders, productReviews, products, user as users } from '../../db/schema';
 import { abandonedCarts, commerceStats } from '../../lib/reports';
 import { db } from '../../lib/db';
 import { formatPrice } from '../../lib/format';
@@ -62,7 +62,8 @@ const revenueToday = canOrders
 const canPublish = can(me.role, { content: ['publish'] });
 const canPro = can(me.role, { pro: ['validate'] });
 const canCatalog = can(me.role, { catalog: ['read'] });
-const [toReview, prosPending, abandoned, month, catalogCounts] = await Promise.all([
+const canReviews = can(me.role, { catalog: ['update'] }) || can(me.role, { order: ['update'] });
+const [toReview, prosPending, abandoned, month, catalogCounts, reviewsPending] = await Promise.all([
   canPublish ? db.select({ total: count() }).from(contents).where(eq(contents.status, 'a-valider')).then((r) => r[0].total) : null,
   canPro ? db.select({ total: count() }).from(users).where(and(eq(users.proStatus, 'en-attente'), inUsers)).then((r) => r[0].total) : null,
   canOrders ? abandonedCarts(200, scope.countries).then((r) => r.length) : null,
@@ -76,6 +77,7 @@ const [toReview, prosPending, abandoned, month, catalogCounts] = await Promise.a
         .from(products)
         .then((r) => r[0])
     : null,
+  canReviews ? db.select({ total: count() }).from(productReviews).where(eq(productReviews.status, 'en-attente')).then((r) => r[0].total) : null,
 ]);
 
 const stats = [
@@ -88,6 +90,7 @@ const stats = [
   orderStats && { label: "Non transmises à l'ERP", value: String(orderStats.notSynced), href: '/admin/commandes?erp=attente' },
   leadStats && { label: 'Nouveaux leads', value: String(leadStats.total), href: '/admin/leads?statut=nouveau' },
   prosPending !== null && { label: 'Comptes pro à valider', value: String(prosPending), href: '/admin/utilisateurs?filtre=a-valider' },
+  reviewsPending !== null && { label: 'Avis clients à valider', value: String(reviewsPending), href: '/admin/avis' },
   toReview !== null && { label: 'Contenus à valider', value: String(toReview), href: '/admin/contenus?statut=a-valider' },
   catalogCounts && { label: 'Produits (indisponibles)', value: `${catalogCounts.total} (${catalogCounts.unavailable})`, href: '/admin/catalogue' },
   userStats && { label: 'Comptes', value: String(userStats.total), href: can(me.role, { user: ['list'] }) ? '/admin/utilisateurs' : undefined },

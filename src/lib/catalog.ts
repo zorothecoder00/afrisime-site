@@ -6,6 +6,7 @@ import { cached, invalidate } from './cache';
 import { db } from './db';
 import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
 import { allOffers, grosTiers, offerFor, type Offer, type SaleMode } from './sale-modes';
+import { ratingSummaries, type RatingSummary } from './reviews';
 
 export type ImageRef = { id: string; alt: string; width: number | null; height: number | null };
 
@@ -52,6 +53,8 @@ export type Product = {
     leadTime: string | null;
     /** Quantité vendue (commandes non annulées), affichée « N vendus » sur les cartes. */
     sold: number;
+    /** Note moyenne et nombre d'avis publiés (null : pas encore d'avis). */
+    rating: RatingSummary | null;
     published: boolean;
     seoTitle: string | null;
     seoDescription: string | null;
@@ -84,7 +87,7 @@ async function loadCatalog(includeUnpublished: boolean) {
     ...categoryRows.flatMap((c) => (c.imageId ? [c.imageId] : [])),
     ...brandRows.flatMap((b) => (b.logoId ? [b.logoId] : [])),
   ];
-  const [images, soldRows] = await Promise.all([
+  const [images, soldRows, ratings] = await Promise.all([
     loadImages([...new Set(imageIds)]),
     db
       .select({ productId: orderLines.productId, sold: sql<number>`sum(${orderLines.quantity})`.mapWith(Number) })
@@ -92,6 +95,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       .innerJoin(orders, eq(orders.id, orderLines.orderId))
       .where(ne(orders.status, 'annulee'))
       .groupBy(orderLines.productId),
+    ratingSummaries(),
   ]);
   const soldById = new Map(soldRows.map((r) => [r.productId, r.sold]));
 
@@ -134,6 +138,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       videos: p.videos ?? [],
       leadTime: p.leadTime,
       sold: soldById.get(p.id) ?? 0,
+      rating: ratings.get(p.id) ?? null,
       published: p.published,
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,

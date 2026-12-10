@@ -555,6 +555,36 @@ export const addresses = pgTable(
   (t) => [index('addresses_user_idx').on(t.userId)],
 );
 
+/* ───────── Avis clients ───────── */
+
+/** Avis : publié directement après un achat vérifié, sinon à valider par l'équipe (Avis clients). */
+export const reviewStatus = pgEnum('review_status', ['en-attente', 'publie', 'refuse']);
+
+export const productReviews = pgTable(
+  'product_reviews',
+  {
+    id: text('id').primaryKey(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Note de 1 à 5 étoiles. */
+    rating: integer('rating').notNull(),
+    comment: text('comment').notNull().default(''),
+    /** Nom affiché : prénom et initiale (« Kofi A. »). */
+    authorName: text('author_name').notNull(),
+    /** Le client a commandé ce produit (commande confirmée ou plus). */
+    verified: boolean('verified').notNull().default(false),
+    status: reviewStatus('status').notNull().default('en-attente'),
+    moderatedBy: text('moderated_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('product_reviews_product_user_idx').on(t.productId, t.userId), index('product_reviews_product_idx').on(t.productId, t.status)],
+);
+
 export const favorites = pgTable(
   'favorites',
   {
