@@ -27,7 +27,9 @@ export function similarity(a: string[], b: string[]): number {
   const setB = new Set(b);
   const common = new Set(a.filter((w) => setB.has(w))).size;
   const dice = (2 * common) / (new Set(a).size + setB.size);
-  const contained = a.every((w) => setB.has(w)) || b.every((w) => new Set(a).has(w));
+  // Bonus si un nom contient tous les mots de l'autre, sauf pour un nom d'un seul mot (« Sucre » ne doit
+  // pas ressembler fortement à « Sucre de Kenana »).
+  const contained = (a.length > 1 && a.every((w) => setB.has(w))) || (b.length > 1 && b.every((w) => new Set(a).has(w)));
   return Math.min(1, dice + (contained && common ? 0.15 : 0));
 }
 
@@ -54,5 +56,5 @@ export function bestMatches(name: string, catalog: { product: AfrigesProduct; wo
     .slice(0, limit);
 }
 
-/** Score à partir duquel une proposition est cochée d'office. */
-export const AUTO_CHECK = 0.75;
+/** Score à partir duquel une proposition est cochée d'office (correspondance quasi certaine). */
+export const AUTO_CHECK = 0.9;

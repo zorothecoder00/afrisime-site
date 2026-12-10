@@ -169,7 +169,7 @@ Le catalogue AfriSime couvre les **54 pays d'Afrique** (produits locaux, spécia
 **Catalogue › Correspondance AfriGes** relie en une fois les formats qui n'ont pas encore de **Réf. AfriGes** au bon produit d'AfriGes. Utile pour les produits repris du catalogue des 54 pays.
 
 1. Choisissez un **pays** (Togo par défaut) et, si besoin, une **catégorie** : la page liste 50 formats sans Réf. AfriGes par page.
-2. Pour chacun, elle propose les produits AfriGes dont le **nom est le plus proche** (code, prix, stock et pourcentage de ressemblance), le plus ressemblant en premier. Les ressemblances fortes (75 % et plus) sont **cochées d'office**.
+2. Pour chacun, elle propose les produits AfriGes dont le **nom est le plus proche** (code, prix, stock et pourcentage de ressemblance), le plus ressemblant en premier. Les correspondances quasi certaines (90 % et plus) sont **cochées d'office**.
 3. Vérifiez chaque proposition, choisissez-en une autre dans la liste si besoin, décochez les lignes douteuses, puis cliquez **Relier les lignes cochées**.
 4. Chaque format relié prend la **Réf. AfriGes**, le **prix à l'unité** et le **stock** d'AfriGes (puis les suit chaque heure) ; « Format à préciser » prend le nom du produit AfriGes.
 5. Le statut et la visibilité ne changent pas : ouvrez ensuite chaque produit, vérifiez-le, passez-le en « Disponible », cochez ses pays de vente et « Visible sur le site ».
