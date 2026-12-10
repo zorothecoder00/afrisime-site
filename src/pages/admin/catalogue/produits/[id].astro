@@ -241,9 +241,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                         <tr>
                           <th class="p-1 font-semibold">Palier</th>
                           <th class="p-1 font-semibold">À partir de<span class="block font-normal">(quantité min)</span></th>
+                          <th class="p-1 font-semibold">Jusqu'à<span class="block font-normal">(quantité max, facultatif)</span></th>
                           <th class="p-1 font-semibold">Unité<span class="block font-normal">(pièce, carton, sac…)</span></th>
                           <th class="p-1 font-semibold">Contient<span class="block font-normal">(pièces par unité)</span></th>
-                          <th class="p-1 font-semibold">Jusqu'à<span class="block font-normal">(quantité max, facultatif)</span></th>
                           <th class="p-1 font-semibold">Prix<span class="block font-normal">(FCFA, pour une unité)</span></th>
                           <th class="p-1 font-semibold">Équivalent<span class="block font-normal">(texte libre)</span></th>
                           <th class="p-1 font-semibold" data-country-col="BJ"><span class="inline-flex items-center gap-1"><Flag country="BJ" />Bénin</span><span class="block font-normal">(FCFA)</span></th>
@@ -255,9 +255,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                           <tr class="border-t border-line" data-tier-row hidden={k >= visibleTiers(v)}>
                             <td class="p-1"><span class="badge badge-populaire">{k + 1}</span></td>
                             <td class="p-1"><input name={`variants[${i}][gros_min_${k + 1}]`} value={t.min ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" aria-label={`Palier ${k + 1} : à partir de`} data-tier-min /></td>
+                            <td class="p-1"><input name={`variants[${i}][gros_max_${k + 1}]`} value={t.max ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" aria-label={`Palier ${k + 1} : jusqu'à`} data-tier-max /></td>
                             <td class="p-1"><input name={`variants[${i}][gros_unit_${k + 1}]`} value={t.unit ?? ''} list="unites-gros" class="input !w-28 !py-1.5" placeholder="pièce" aria-label={`Palier ${k + 1} : unité vendue`} data-tier-unit /></td>
                             <td class="p-1"><input name={`variants[${i}][gros_per_${k + 1}]`} value={t.perUnit && t.perUnit > 1 ? t.perUnit : ''} inputmode="numeric" class="input !w-20 !py-1.5" placeholder="1" aria-label={`Palier ${k + 1} : nombre de pièces dans une unité`} data-tier-per /></td>
-                            <td class="p-1"><input name={`variants[${i}][gros_max_${k + 1}]`} value={t.max ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" aria-label={`Palier ${k + 1} : jusqu'à`} data-tier-max /></td>
                             <td class="p-1"><input name={`variants[${i}][gros_price_${k + 1}]`} value={t.price ?? ''} inputmode="numeric" class="input !w-28 !py-1.5" aria-label={`Palier ${k + 1} : prix d'une unité, en FCFA`} data-tier-price /></td>
                             <td class="p-1"><input name={`variants[${i}][gros_eq_${k + 1}]`} value={t.equivalent ?? ''} maxlength="80" class="input !w-36 !py-1.5" placeholder="1 palette…" aria-label={`Palier ${k + 1} : équivalent`} data-tier-eq /></td>
                             <td class="p-1" data-country-col="BJ"><input name={`variants[${i}][gros_bj_${k + 1}]`} value={amountInput(t.bj, 'XOF')} inputmode="decimal" class="input !w-24 !py-1.5" aria-label={`Palier ${k + 1} : prix au Bénin`} /></td>

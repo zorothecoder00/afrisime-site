@@ -86,12 +86,12 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
      - *Vente en gros* (facultatif) : une **grille de paliers de prix**, une ligne par palier, avec ces colonnes :
        - **Palier** : numéro de la ligne.
        - **À partir de** : quantité minimum du palier, comptée dans son unité.
+       - **Jusqu'à** : quantité maximum du palier (facultatif ; vide = jusqu'au palier suivant de la même unité, ou sans limite).
        - **Unité** : ce qui est vendu, pièce, carton, sac, paquet, bidon… (liste proposée, ou texte libre ; vide = pièce).
        - **Contient** : nombre de pièces dans une unité (ex. 24 pour un carton de 24 canettes ; 1 ou vide pour une pièce).
-       - **Jusqu'à** : quantité maximum du palier (facultatif ; vide = jusqu'au palier suivant de la même unité, ou sans limite).
        - **Prix** : prix d'**une** unité, en FCFA (le prix d'un carton pour une ligne en cartons).
        - **Équivalent** : texte libre, par exemple « 1 palette » ou « demi-conteneur ».
-       Exemple pour une canette : palier 1, à partir de 1, carton, contient 24, jusqu'à 9, 7 800 FCFA ; palier 2, à partir de 10, carton, contient 24, 7 200 FCFA, équivalent « 1 palette ».
+       Exemple pour une canette : palier 1, à partir de 1, jusqu'à 9, carton, contient 24, 7 800 FCFA ; palier 2, à partir de 10, carton, contient 24, 7 200 FCFA, équivalent « 1 palette ».
        « + Ajouter un palier de prix » ajoute une ligne (6 maximum). Le cadre **« Ce que paiera le client »** se met à jour pendant la saisie (ex. « de 1 à 9 cartons (carton de 24 pièces) : 7 800 FCFA par carton, soit 325 FCFA la pièce »). À l'enregistrement, le site vérifie : « À partir de » et prix remplis ; « Jusqu'à » au moins égal à « À partir de » ; même contenu pour tous les paliers d'une même unité ; paliers d'une même unité sans chevauchement ; prix en baisse quand la quantité augmente. Aucune ligne remplie = pas de vente en gros. Les paliers créés avant cette grille sont repris avec l'unité « pièce ».
        **Attention** : la boutique compte encore les paliers **en pièces**. Tant qu'elle n'est pas adaptée, saisissez les paliers avec l'unité « pièce » (un prix de carton y serait affiché comme un prix à la pièce).
      - Si le Bénin ou le Ghana sont cochés, la grille a aussi une colonne de prix pour chacun, avec son drapeau (Bénin : vide = prix du Togo ; Ghana : un palier sans prix en cedis n'y est pas proposé).
