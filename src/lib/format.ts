@@ -1,38 +1,44 @@
-import { MINOR_UNITS, type Currency } from './countries';
+import { CURRENCIES, CURRENCY_CODES, MINOR_UNITS, type Currency } from './currencies';
 
-const fcfa = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const cedi = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const numberFormats = new Map<number, Intl.NumberFormat>();
+const numberFormat = (decimals: number) => {
+  if (!numberFormats.has(decimals)) numberFormats.set(decimals, new Intl.NumberFormat('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+  return numberFormats.get(decimals)!;
+};
+const meta = (currency: string) => CURRENCIES[currency as Currency] ?? CURRENCIES.XOF;
 
 /**
- * Montant enregistré → texte : 12500 → « 12 500 FCFA » ; en cedis (pesewas) 1250 → « 12,50 GH₵ ».
- * Sans monnaie : FCFA.
+ * Montant enregistré → texte : 12500 → « 12 500 FCFA » ; en cedis (pesewas) 1250 → « 12,50 GH₵ » ;
+ * en nairas 4500 → « 4 500 ₦ ». Sans monnaie : FCFA.
  */
 export function formatPrice(value: number, currency: Currency = 'XOF'): string {
+  const m = meta(currency);
   // Intl utilise une espace fine insécable : on la remplace pour un rendu homogène.
-  if (currency === 'GHS') return `${cedi.format(value / MINOR_UNITS.GHS).replace(/ /g, ' ')} GH₵`;
-  return `${fcfa.format(value).replace(/ /g, ' ')} FCFA`;
+  return `${numberFormat(m.decimals).format(value / 10 ** m.decimals).replace(/ /g, ' ')} ${m.label}`;
 }
 
 /** Montants de plusieurs monnaies (rapports) : « 12 500 FCFA · 25,00 GH₵ » ; « 0 FCFA » si aucun. */
 export function formatAmounts(amounts: Partial<Record<Currency, number>>): string {
-  const parts = (['XOF', 'GHS'] as Currency[]).filter((c) => amounts[c]).map((c) => formatPrice(amounts[c]!, c));
+  const parts = CURRENCY_CODES.filter((c) => amounts[c]).map((c) => formatPrice(amounts[c]!, c) + (c === 'XAF' ? ' (CEMAC)' : ''));
   return parts.length ? parts.join(' · ') : formatPrice(0);
 }
 
 /** Symbole de la monnaie, pour les libellés (« Prix (FCFA) »). */
-export const CURRENCY_LABEL: Record<Currency, string> = { XOF: 'FCFA', GHS: 'GH₵' };
+export const CURRENCY_LABEL = Object.fromEntries(CURRENCY_CODES.map((c) => [c, CURRENCIES[c].label])) as Record<Currency, string>;
 
 /** Fourchette de prix : « 4 750-43 500 FCFA », ou un seul prix si min = max. */
 export function formatPriceRange(min: number, max: number, currency: Currency = 'XOF'): string {
   if (min === max) return formatPrice(min, currency);
-  const bare = (n: number) => formatPrice(n, currency).replace(/\s*(FCFA|GH₵)$/, '');
-  return `${bare(min)}-${bare(max)} ${CURRENCY_LABEL[currency]}`;
+  const label = meta(currency).label;
+  const bare = (n: number) => formatPrice(n, currency).slice(0, -(label.length + 1));
+  return `${bare(min)}-${bare(max)} ${label}`;
 }
 
 /** Montant enregistré → valeur d'un champ du back-office (1250 pesewas → « 12.50 »). */
 export function amountInput(value: number | undefined | null, currency: Currency = 'XOF'): string {
   if (value === undefined || value === null) return '';
-  return currency === 'GHS' ? (value / MINOR_UNITS.GHS).toFixed(2) : String(value);
+  const { decimals } = meta(currency);
+  return decimals ? (value / 10 ** decimals).toFixed(decimals) : String(value);
 }
 
 /** Champ du back-office → montant enregistré (« 12,50 » GH₵ → 1250) ; NaN si invalide, undefined si vide. */
@@ -41,7 +47,7 @@ export function parseAmount(raw: string | undefined | null, currency: Currency =
   if (!text) return undefined;
   const n = Number(text);
   if (!Number.isFinite(n) || n < 0) return NaN;
-  return Math.round(n * MINOR_UNITS[currency]);
+  return Math.round(n * (MINOR_UNITS[currency] ?? 1));
 }
 
 export function formatDate(date: Date): string {

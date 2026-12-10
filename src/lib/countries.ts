@@ -2,9 +2,12 @@
 // (produits vendus dans ce pays, à ses prix et dans sa monnaie), la livraison, le paiement et les commandes.
 // Choisi par le visiteur (sélecteur de l'en-tête, cookie afs-pays), sinon deviné d'après sa
 // connexion (en-tête x-vercel-ip-country), sinon le Togo.
-// Monnaie : FCFA partout, sauf le Ghana (cedis). Les autres monnaies (naira, shilling…) viendront
-// ensuite : `localCurrency` indique déjà celle de chaque pays ; d'ici là, ses prix sont en FCFA.
+// Monnaie : celle du pays (src/lib/currencies.ts). Prix saisis au Togo en FCFA ; Bénin en FCFA ; Ghana
+// en cedis saisis à la main ; autres pays : prix du Togo convertis au taux de Paramètres › Devises.
 // Module sans dépendance serveur : utilisé aussi par les scripts du navigateur.
+import { MINOR_UNITS, type Currency } from './currencies';
+
+export { MINOR_UNITS, type Currency };
 
 /** Code, nom, région, monnaie du pays, indicatif téléphonique. */
 const TABLE = [
@@ -70,18 +73,13 @@ const TABLE = [
 ] as const;
 
 export type CountryCode = (typeof TABLE)[number][0];
-/** Monnaies de la boutique : FCFA (XOF) et cedis (GHS, enregistrés en pesewas). */
-export type Currency = 'XOF' | 'GHS';
-export type Country = { code: CountryCode; name: string; region: string; currency: Currency; localCurrency: string; flag: string; dialCode: string };
+export type Country = { code: CountryCode; name: string; region: string; currency: Currency; flag: string; dialCode: string };
 
 /** Drapeau emoji tiré du code (les pages utilisent plutôt le SVG de src/lib/flags.ts). */
 const emoji = (code: string) => String.fromCodePoint(...[...code].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
 
 export const COUNTRIES = Object.fromEntries(
-  TABLE.map(([code, name, region, local, dialCode]) => [
-    code,
-    { code, name, region, currency: local === 'GHS' ? 'GHS' : 'XOF', localCurrency: local, flag: emoji(code), dialCode },
-  ]),
+  TABLE.map(([code, name, region, currency, dialCode]) => [code, { code, name, region, currency, flag: emoji(code), dialCode }]),
 ) as Record<CountryCode, Country>;
 
 /** Togo, Bénin et Ghana d'abord, puis les autres pays par région. */
@@ -104,9 +102,3 @@ export function isCountry(value: unknown): value is CountryCode {
 export function currencyOf(country: CountryCode): Currency {
   return COUNTRIES[country].currency;
 }
-
-/**
- * Unités des montants enregistrés : le FCFA n'a pas de centimes (12500 = 12 500 FCFA) ;
- * le cedi est enregistré en pesewas (1250 = 12,50 GH₵), pour calculer en nombres entiers.
- */
-export const MINOR_UNITS: Record<Currency, number> = { XOF: 1, GHS: 100 };

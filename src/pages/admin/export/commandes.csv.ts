@@ -7,6 +7,7 @@ import { audit } from '../../../lib/audit';
 import { db } from '../../../lib/db';
 import { ORDER_STATUS_LABELS } from '../../../lib/format';
 import { can } from '../../../lib/roles';
+import { CURRENCIES, isCurrency } from '../../../lib/currencies';
 
 const cell = (value: unknown) => {
   const text = String(value ?? '');
@@ -15,8 +16,11 @@ const cell = (value: unknown) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
-/** Montant lisible dans le tableur : FCFA entiers, cedis avec deux décimales (enregistrés en pesewas). */
-const amount = (value: number, currency: string) => (currency === 'GHS' ? (value / 100).toFixed(2).replace('.', ',') : value);
+/** Montant lisible dans le tableur : FCFA entiers ; monnaies à centimes (cedis, rands…) avec deux décimales. */
+const amount = (value: number, currency: string) => {
+  const decimals = isCurrency(currency) ? CURRENCIES[currency].decimals : 0;
+  return decimals ? (value / 10 ** decimals).toFixed(decimals).replace('.', ',') : value;
+};
 
 export const GET: APIRoute = async ({ locals, url, clientAddress, cookies }) => {
   if (!can(locals.user?.role, { order: ['read'] })) return new Response('Accès refusé.', { status: 403 });

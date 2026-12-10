@@ -5,6 +5,7 @@
 //  2. Renvoie à l'ERP les commandes confirmées non transmises, au CRM les leads non transmis.
 //  3. Annule les commandes à payer en ligne restées impayées plus de UNPAID_CANCEL_HOURS.
 //  4. Purge les compteurs anti-abus et le vieux journal de recherches.
+//  5. Met à jour les taux de change de la boutique (src/lib/rates.ts).
 import type { APIRoute } from 'astro';
 import { CRON_SECRET, ERP_ORDERS_SINCE } from 'astro:env/server';
 import { and, eq, gte, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
@@ -15,6 +16,7 @@ import { db } from '../../../lib/db';
 import { sendLeadToCrm, type Lead } from '../../../lib/integrations';
 import { afterStatusChange, NOT_DUE_STATUSES, pushOrderToErp, setOrderStatus } from '../../../lib/orders';
 import { ONLINE_METHODS, refreshStalePayments } from '../../../lib/payments/service';
+import { refreshRates } from '../../../lib/rates';
 import { json } from '../../../lib/server';
 
 const UNPAID_CANCEL_HOURS = 72;
@@ -99,6 +101,8 @@ export const GET: APIRoute = async ({ request }) => {
 
   await db.delete(apiRateLimit).where(lt(apiRateLimit.windowStart, sql`now() - interval '1 day'`));
   await db.delete(searchLog).where(lt(searchLog.createdAt, sql`now() - interval '1 year'`));
+
+  report.rates = await refreshRates(null).catch((err) => ({ error: String(err) }));
 
   await audit({ action: 'tache-planifiee', details: report });
   return json({ ok: true, ...report });

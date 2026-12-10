@@ -12,7 +12,9 @@ import { getPaymentProvider } from '../../lib/payments/providers';
 import { can } from '../../lib/roles';
 import { commerceOf, getSettings, saveSettings } from '../../lib/settings';
 import { COUNTRIES, COUNTRY_CODES, COUNTRY_REGIONS, countriesOfRegion, currencyOf, isCountry, type CountryCode } from '../../lib/countries';
-import { amountInput, CURRENCY_LABEL, parseAmount } from '../../lib/format';
+import { amountInput, CURRENCY_LABEL, formatDateTime, formatPrice, parseAmount } from '../../lib/format';
+import { convertFromXof, CURRENCIES, CURRENCY_CODES, type Currency } from '../../lib/currencies';
+import { getRates, refreshRates } from '../../lib/rates';
 import { isValidEmail } from '../../lib/validation';
 import { imageUrl, storeUpload, storeVideo, UploadError, videoUrl } from '../../lib/media';
 import { showcaseSource } from '../../lib/content';
@@ -25,6 +27,8 @@ import { CRON_SECRET, NOTIFY_WEBHOOK_URL, STAFF_NOTIFY_EMAIL } from 'astro:env/s
 const me = Astro.locals.user!;
 const canGlobal = can(me.role, { settings: ['update'] });
 const canCommerce = can(me.role, { catalog: ['update'] });
+// Monnaies converties depuis le FCFA (le cedi du Ghana a ses prix saisis à la main, son taux sert d'indication).
+const FOREIGN = CURRENCY_CODES.filter((c) => c !== 'XOF' && c !== 'XAF');
 // Mot du dirigeant : contenu de la page Qui sommes-nous, modifiable aussi par l'administrateur web.
 const canWelcome = canGlobal || can(me.role, { content: ['publish'] });
 if (!canGlobal && !canCommerce && !canWelcome) return new Response('Accès refusé.', { status: 403 });
@@ -133,6 +137,36 @@ if (Astro.request.method === 'POST') {
     }
   }
 
+  if (action === 'devises' && !str(form, 'maj')) {
+    if (!canCommerce) return new Response('Accès refusé.', { status: 403 });
+    // Taux saisis pour 1 000 FCFA ; « fixé » : la mise à jour quotidienne ne le remplace plus.
+    const current = (await getSettings()).currencies;
+    const rates = { ...current.rates };
+    const fixed: Currency[] = [];
+    for (const c of FOREIGN) {
+      const raw = str(form, `rate-${c}`, 30).replace(/[\s  ]/g, '').replace(',', '.');
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n <= 0)) errors.push(`${CURRENCIES[c].name} : taux invalide.`);
+      else if (raw) rates[c] = n / 1000;
+      if (bool(form, `fixed-${c}`)) fixed.push(c);
+    }
+    if (!errors.length) {
+      await saveSettings('currencies', { ...current, rates, fixed }, me.id);
+      await audit({ actorId: me.id, action: 'parametres-devises', ipAddress: Astro.clientAddress });
+      return Astro.redirect('/admin/parametres?ok=devises#devises', 303);
+    }
+  }
+
+  if (action === 'devises' && str(form, 'maj')) {
+    if (!canCommerce) return new Response('Accès refusé.', { status: 403 });
+    const result = await refreshRates(me.id);
+    if ('error' in result) errors.push(result.error);
+    else {
+      await audit({ actorId: me.id, action: 'parametres-devises-maj', details: result, ipAddress: Astro.clientAddress });
+      return Astro.redirect('/admin/parametres?ok=devises#devises', 303);
+    }
+  }
+
   if (!errors.length) {
     await audit({ actorId: me.id, action: `parametres-${action}`, ipAddress: Astro.clientAddress });
     return Astro.redirect(`/admin/parametres?ok=${action}`, 303);
@@ -158,6 +192,18 @@ const commerce = commerceOf(s, commerceCountry);
 const zones = [...commerce.delivery.zones, { id: '', label: '', fee: 0, delay: '', freeAbove: false, active: true }];
 const socials = [...s.social, { label: '', href: '' }];
 const ok = Astro.url.searchParams.get('ok');
+const rates = await getRates();
+const currencySettings = s.currencies;
+const currencyRows = FOREIGN.map((c) => ({
+  code: c,
+  ...CURRENCIES[c],
+  countries: COUNTRY_CODES.filter((k) => currencyOf(k) === c).map((k) => COUNTRIES[k].name),
+  per1000: rates[c] * 1000,
+  isDefault: currencySettings.rates?.[c] === undefined,
+  fixed: currencySettings.fixed?.includes(c) ?? false,
+  example: formatPrice(convertFromXof(10_000, c, rates), c),
+}));
+const fmtRate = (n: number) => new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 6 }).format(n);
 ---
 
 <AdminLayout title="Paramètres">
@@ -255,6 +301,43 @@ const ok = Astro.url.searchParams.get('ok');
           ))}
         </div>
         <button class="btn btn-primary btn-sm mt-4">Enregistrer livraison et paiement ({COUNTRIES[commerceCountry].name})</button>
+      </form>
+    )
+  }
+
+  {
+    canCommerce && (
+      <form method="post" class:list={['card mt-6 scroll-mt-24 p-5', cardTint(2)]} id="devises">
+        <input type="hidden" name="action" value="devises" />
+        <h2 class="text-xl">Devises</h2>
+        <p class="hint">
+          Les prix sont saisis au Togo, en FCFA. Dans les pays d'une autre monnaie, ils sont <b>convertis automatiquement</b> à ces taux puis arrondis (3 chiffres : 1 234 → 1 230).
+          Le Bénin et les pays du FCFA de l'UEMOA et de la CEMAC ne sont pas convertis (parité). Le Ghana garde ses prix en cedis saisis dans chaque fiche : son taux n'est qu'indicatif.
+          Les taux sont mis à jour <b>chaque jour</b> automatiquement ; cochez « Fixé » pour garder un taux saisi à la main.
+        </p>
+        <p class="mt-2 text-sm text-muted">
+          Dernière mise à jour : {currencySettings.updatedAt ? formatDateTime(new Date(currencySettings.updatedAt)) : 'jamais (taux par défaut, approximatifs)'}
+        </p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full min-w-[760px] text-sm">
+            <thead class="text-left text-muted"><tr><th class="p-1">Monnaie</th><th class="p-1">Pays</th><th class="p-1">Pour 1 000 FCFA</th><th class="p-1">Fixé</th><th class="p-1">10 000 FCFA donnent</th></tr></thead>
+            <tbody>
+              {currencyRows.map((r) => (
+                <tr class="border-t border-line">
+                  <td class="p-1"><b>{r.code}</b> · {r.name} ({r.label})</td>
+                  <td class="p-1 text-muted">{r.countries.join(', ')}</td>
+                  <td class="p-1"><input name={`rate-${r.code}`} value={fmtRate(r.per1000)} inputmode="decimal" class="input w-32 !py-1" />{r.isDefault && <span class="ml-1 text-xs text-muted">par défaut</span>}</td>
+                  <td class="p-1"><input type="checkbox" name={`fixed-${r.code}`} checked={r.fixed} class="size-4 accent-brand-700" /></td>
+                  <td class="p-1 tabular-nums">{r.example}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button class="btn btn-primary btn-sm">Enregistrer les taux</button>
+          <button class="btn btn-secondary btn-sm" name="maj" value="1">Mettre à jour maintenant (taux du jour)</button>
+        </div>
       </form>
     )
   }

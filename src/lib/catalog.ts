@@ -4,7 +4,9 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant, type ShowcaseVideo } from '../db/schema';
 import { cached, invalidate } from './cache';
 import { db } from './db';
-import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
+import { currencyOf, DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
+import { convertFromXof, type Rates } from './currencies';
+import { getRates } from './rates';
 import { allOffers, grosTiers, offerFor, type Offer, type SaleMode } from './sale-modes';
 import { ratingSummaries, type RatingSummary } from './reviews';
 
@@ -153,17 +155,44 @@ async function loadCatalog(includeUnpublished: boolean) {
 
 /**
  * Prix d'un format dans un pays : Togo = prix de base ; Bénin = prix du Bénin s'il est saisi, sinon
- * ceux du Togo ; autres pays (en FCFA en attendant leur monnaie) = prix du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null).
+ * ceux du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null) ;
+ * autres pays = prix du Togo convertis dans leur monnaie (src/lib/currencies.ts, taux `rates`),
+ * paliers de gros et prix pro compris (le FCFA de la CEMAC est à parité : pas de conversion).
  * Gros : paliers du Togo, au prix du pays saisi pour chaque palier (Bénin : prix du Togo à défaut ;
- * Ghana : un palier sans prix en cedis n'y est pas proposé). Le prix pro et les types de prix (crédit…)
- * restent propres au Togo et au Bénin sans prix spécifique.
+ * Ghana : un palier sans prix en cedis n'y est pas proposé). Les types de prix (crédit…) restent propres
+ * au Togo et aux pays en FCFA sans prix spécifique.
  */
-export function variantForCountry(v: ProductVariant, country: CountryCode): ProductVariant | null {
+export function variantForCountry(v: ProductVariant, country: CountryCode, rates: Rates = {}): ProductVariant | null {
   const { byCountry, ...base } = v;
   if (country === DEFAULT_COUNTRY) return base;
-  const local = byCountry?.[country as 'BJ' | 'GH'];
+  if (country !== 'BJ' && country !== 'GH') {
+    const currency = currencyOf(country);
+    if (currency === 'XOF' || currency === 'XAF') return base;
+    const convert = (n: number | undefined) => (n === undefined ? undefined : convertFromXof(n, currency, rates));
+    const gros = base.sale?.gros;
+    return {
+      ...base,
+      price: convert(base.price)!,
+      compareAtPrice: convert(base.compareAtPrice),
+      proPrice: convert(base.proPrice),
+      prices: undefined,
+      sale: {
+        ...(base.sale?.unite ? { unite: base.sale.unite } : {}),
+        ...(gros
+          ? {
+              gros: {
+                ...gros,
+                tiers: gros.tiers?.map(({ byCountry: _local, ...t }) => ({ ...t, price: convert(t.price)! })),
+                ...(gros.price !== undefined ? { price: convert(gros.price) } : {}),
+              },
+            }
+          : {}),
+      },
+    };
+  }
+  const local = byCountry?.[country];
   if (!local) return country === 'GH' ? null : base;
-  const code = country as 'BJ' | 'GH';
+  const code = country;
   const baseGros = base.sale?.gros;
   // Paliers au prix du pays ; ancien prix de gros unique du pays : un seul palier.
   const tiers = baseGros?.tiers?.length
@@ -188,9 +217,9 @@ export function variantForCountry(v: ProductVariant, country: CountryCode): Prod
 }
 
 /** Le produit tel qu'il est vendu dans un pays (formats et prix du pays) ; null s'il n'y est pas vendu. */
-export function productForCountry(p: Product, country: CountryCode): Product | null {
+export function productForCountry(p: Product, country: CountryCode, rates: Rates = {}): Product | null {
   if (!p.data.countries.includes(country)) return null;
-  const variants = p.data.variants.map((v) => variantForCountry(v, country)).filter((v): v is ProductVariant => !!v);
+  const variants = p.data.variants.map((v) => variantForCountry(v, country, rates)).filter((v): v is ProductVariant => !!v);
   return variants.length ? { ...p, data: { ...p.data, variants } } : null;
 }
 
@@ -204,7 +233,10 @@ export async function getCatalog(options: { includeUnpublished?: boolean; countr
   const base = await cached(`catalog:${all}`, 30_000, () => loadCatalog(all));
   const { categories, brands } = base;
   const products = country
-    ? await cached(`catalog:${all}:${country}`, 30_000, async () => base.products.map((p) => productForCountry(p, country)).filter((p): p is Product => !!p))
+    ? await cached(`catalog:${all}:${country}`, 30_000, async () => {
+        const rates = await getRates();
+        return base.products.map((p) => productForCountry(p, country, rates)).filter((p): p is Product => !!p);
+      })
     : base.products;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const brandById = new Map(brands.map((b) => [b.id, b]));

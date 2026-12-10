@@ -5,6 +5,7 @@ import { settings } from '../db/schema';
 import { DELIVERY_ZONES, FREE_DELIVERY_THRESHOLD, NAV, PAYMENT_METHODS, SITE, type DeliveryZone, type NavItem, type PaymentMethod } from '../data/site';
 import { cached, invalidate } from './cache';
 import { DEFAULT_COUNTRY, type CountryCode } from './countries';
+import type { Currency, Rates } from './currencies';
 import { db } from './db';
 import { getPaymentProvider } from './payments/providers';
 
@@ -33,6 +34,11 @@ export type Settings = {
   payments: { methods: PaymentMethod[] };
   /** Livraison et paiement des autres pays (frais et seuil dans la monnaie du pays ; cedis en pesewas). */
   countries: Partial<Record<Exclude<CountryCode, 'TG'>, CountryCommerce>>;
+  /**
+   * Taux de change (unités de chaque monnaie pour 1 FCFA, src/lib/currencies.ts) : mis à jour chaque
+   * jour par la tâche planifiée, sauf les monnaies de `fixed` (taux saisi à la main).
+   */
+  currencies: { rates: Rates; fixed: Currency[]; updatedAt: string };
   /** Mot de bienvenue du dirigeant (page Qui sommes-nous › Notre histoire). */
   welcome: {
     enabled: boolean;
@@ -109,6 +115,8 @@ export const DEFAULT_SETTINGS: Settings = {
     },
   },
   seo: { gtmId: '', googleVerification: '' },
+  // Vide : taux par défaut de src/lib/currencies.ts, jusqu'à la première mise à jour.
+  currencies: { rates: {}, fixed: [], updatedAt: '' },
   showcase: { enabled: true, videos: [] },
   welcome: {
     enabled: true,
@@ -139,7 +147,7 @@ export function getSettings(): Promise<Settings> {
   });
 }
 
-export async function saveSettings<K extends SettingsKey>(key: K, value: Settings[K], actorId: string) {
+export async function saveSettings<K extends SettingsKey>(key: K, value: Settings[K], actorId: string | null) {
   await db
     .insert(settings)
     .values({ key, value, updatedBy: actorId })

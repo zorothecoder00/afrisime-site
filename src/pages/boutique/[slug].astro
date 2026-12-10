@@ -14,6 +14,7 @@ import VideoPlayer from '../../components/VideoPlayer.astro';
 import ProductImage from '../../components/ui/ProductImage.astro';
 import { canBuyOnline, cartPayload, getCatalog, lowestVariant, productForCountry, productUrl, type Product } from '../../lib/catalog';
 import { currencyOf } from '../../lib/countries';
+import { getRates } from '../../lib/rates';
 import { BADGE_LABELS, STATUS_LABELS, formatPrice as formatAmount } from '../../lib/format';
 import { imageUrl } from '../../lib/media';
 import { listPriceTypes, typedPrice } from '../../lib/price-types';
@@ -36,7 +37,7 @@ if (!found) {
   return new Response(null, { status: 404, statusText: 'Not Found' });
 }
 // Produit non vendu dans le pays du visiteur : la boutique l'indique et propose de changer de pays.
-const product = productForCountry(found, country);
+const product = productForCountry(found, country, await getRates());
 if (!product) return Astro.redirect(`/boutique?indisponible=${encodeURIComponent(found.slug)}`, 302);
 const { products, categoryOf, brandOf } = await getCatalog({ country });
 

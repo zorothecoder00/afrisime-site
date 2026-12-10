@@ -3,6 +3,7 @@
 import { and, count, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { carts, leadEvents, leads, orderLines, orders, searchLog, user } from '../db/schema';
 import { getCatalog, productForCountry } from './catalog';
+import { getRates } from './rates';
 import { COUNTRY_CODES, currencyOf, type Currency } from './countries';
 import { offerFor, parseCartVariantId, tierPrice } from './sale-modes';
 import { db } from './db';
@@ -108,7 +109,7 @@ export async function abandonedCarts(limit = 50, countries: string[] = [...COUNT
     )
     .orderBy(desc(carts.updatedAt))
     .limit(limit);
-  const { products } = await getCatalog({ includeUnpublished: true });
+  const [{ products }, rates] = await Promise.all([getCatalog({ includeUnpublished: true }), getRates()]);
   const byId = new Map(products.map((p) => [p.id, p]));
   return rows.flatMap((r) =>
     COUNTRY_CODES.filter((c) => countries.includes(c)).flatMap((country) => {
@@ -117,7 +118,7 @@ export async function abandonedCarts(limit = 50, countries: string[] = [...COUNT
       const value = items.reduce((sum, i) => {
         const ref = parseCartVariantId(i.variantId);
         const product = byId.get(i.productId);
-        const local = product && productForCountry(product, country);
+        const local = product && productForCountry(product, country, rates);
         const variant = ref && local?.data.variants.find((v) => v.id === ref.variantId);
         const offer = variant && ref ? offerFor(variant, ref.mode, ref.unit) : undefined;
         return sum + (offer ? tierPrice(offer, i.quantity) : 0) * i.quantity;
