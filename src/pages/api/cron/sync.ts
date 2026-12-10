@@ -6,8 +6,8 @@
 //  3. Annule les commandes à payer en ligne restées impayées plus de UNPAID_CANCEL_HOURS.
 //  4. Purge les compteurs anti-abus et le vieux journal de recherches.
 import type { APIRoute } from 'astro';
-import { CRON_SECRET } from 'astro:env/server';
-import { and, eq, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { CRON_SECRET, ERP_ORDERS_SINCE } from 'astro:env/server';
+import { and, eq, gte, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { timingSafeEqual } from 'node:crypto';
 import { apiRateLimit, leads, orders, searchLog } from '../../../db/schema';
 import { audit } from '../../../lib/audit';
@@ -37,7 +37,15 @@ export const GET: APIRoute = async ({ request }) => {
   const erpPending = await db
     .select()
     .from(orders)
-    .where(and(isNull(orders.erpSyncedAt), notInArray(orders.status, NOT_DUE_STATUSES)))
+    .where(
+      and(
+        isNull(orders.erpSyncedAt),
+        notInArray(orders.status, NOT_DUE_STATUSES),
+        // AfriGes ne gère que le Togo ; commandes antérieures à ERP_ORDERS_SINCE : envoi manuel seulement.
+        eq(orders.country, 'TG'),
+        ...(ERP_ORDERS_SINCE && !Number.isNaN(Date.parse(ERP_ORDERS_SINCE)) ? [gte(orders.createdAt, new Date(ERP_ORDERS_SINCE))] : []),
+      ),
+    )
     .limit(BATCH);
   let erpSent = 0;
   for (const row of erpPending) if (await pushOrderToErp(row)) erpSent++;

@@ -2,11 +2,12 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { timingSafeEqual } from 'node:crypto';
-import { orderEvents, orderLines, orders, user } from '../db/schema';
+import { orderEvents, orderLines, orders, products, user } from '../db/schema';
 import { db } from './db';
 import { sendOrderToErp, type Order } from './integrations';
 import { notifyOrderStatus } from './notifications';
 import { consumePromo } from './promotions';
+import { parseCartVariantId } from './sale-modes';
 
 type OrderRow = typeof orders.$inferSelect;
 type LineRow = typeof orderLines.$inferSelect;
@@ -108,7 +109,7 @@ export async function pushOrderToErp(row: OrderRow) {
   if (NOT_DUE_STATUSES.includes(row.status) || row.erpSyncedAt) return false;
   const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, row.id)).orderBy(asc(orderLines.id));
   try {
-    if (await sendOrderToErp(toOrder(row, lines))) {
+    if (await sendOrderToErp(await withErpRefs(toOrder(row, lines)))) {
       await markOrderSynced(row.number);
       return true;
     }
@@ -116,6 +117,21 @@ export async function pushOrderToErp(row: OrderRow) {
     console.error(err);
   }
   return false;
+}
+
+/** Ajoute à chaque ligne la référence AfriGes du format, le mode de vente et les articles par carton (fiche produit actuelle). */
+async function withErpRefs(order: Order): Promise<Order> {
+  const ids = [...new Set(order.lines.map((l) => l.productId))];
+  const rows = ids.length ? await db.select({ id: products.id, variants: products.variants }).from(products).where(inArray(products.id, ids)) : [];
+  return {
+    ...order,
+    lines: order.lines.map((line) => {
+      const ref = parseCartVariantId(line.variantId);
+      const variant = rows.find((p) => p.id === line.productId)?.variants.find((v) => v.id === (ref?.variantId ?? line.variantId));
+      const mode = ref?.mode ?? 'unite';
+      return { ...line, mode, erpRef: variant?.erpRef ?? null, unitsPerPack: mode === 'carton' ? (variant?.sale?.carton?.units ?? null) : null };
+    }),
+  };
 }
 
 export async function listOrdersForUser(userId: string, limit = 50) {

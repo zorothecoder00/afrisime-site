@@ -48,6 +48,7 @@ if (Astro.request.method === 'POST') {
 
   if (action === 'erp') {
     if (!erpConfigured()) error = "L'intégration ERP n'est pas configurée (ERP_API_URL) : rien n'a été envoyé.";
+    else if (detail.row.country !== 'TG') error = "AfriGes ne gère que les commandes du Togo : cette commande se traite sur le site.";
     else if (await pushOrderToErp(detail.row)) {
       await audit({ actorId: me.id, action: 'commande-renvoi-erp', target: number, ipAddress: Astro.clientAddress });
       return Astro.redirect(`/admin/commandes/${number}?ok=erp`, 303);
@@ -223,17 +224,17 @@ const SOURCE_LABELS: Record<string, string> = { site: 'Site', 'back-office': 'Ba
       </section>
 
       <section class:list={['card p-5', cardTint(7)]} aria-labelledby="titre-erp">
-        <h2 id="titre-erp" class="text-lg">ERP</h2>
+        <h2 id="titre-erp" class="text-lg">ERP (AfriGes)</h2>
         {
           row.erpSyncedAt ? (
             <p class="mt-2 text-sm">Transmise le {row.erpSyncedAt.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}.</p>
           ) : (
             <div>
-              <p class="mt-2 text-sm text-warning">Pas encore transmise à l'ERP.</p>
-              {canUpdate && (
+              <p class="mt-2 text-sm text-warning">{row.country === 'TG' ? "Pas encore transmise à AfriGes." : "Non transmise : AfriGes ne gère que le Togo."}</p>
+              {canUpdate && row.country === 'TG' && (
                 <form method="post" class="mt-3">
                   <input type="hidden" name="action" value="erp" />
-                  <button type="submit" class="btn btn-secondary btn-sm">Renvoyer à l'ERP</button>
+                  <button type="submit" class="btn btn-secondary btn-sm">Envoyer à AfriGes</button>
                 </form>
               )}
             </div>

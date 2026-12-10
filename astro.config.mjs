@@ -35,6 +35,9 @@ export default defineConfig({
       CRM_API_TOKEN: secret(),
       // Secret que l'ERP envoie (Authorization: Bearer …) pour les webhooks statut de commande et catalogue.
       ERP_WEBHOOK_SECRET: secret({ min: 32 }),
+      // Date (ISO) à partir de laquelle la tâche planifiée transmet les commandes à AfriGes :
+      // les commandes plus anciennes ne sont envoyées qu'à la main (fiche commande du back-office).
+      ERP_ORDERS_SINCE: secret(),
 
       // Paiement en ligne
       PAYMENT_PROVIDER: envField.enum({ context: 'server', access: 'secret', values: ['fedapay', 'simulation'], optional: true }),

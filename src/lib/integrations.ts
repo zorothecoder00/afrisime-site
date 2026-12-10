@@ -25,7 +25,18 @@ export type Lead = {
   createdAt: string;
 };
 
-export type OrderLine = { sku: string; productId: string; variantId: string; name: string; unitPrice: number; quantity: number };
+export type OrderLine = {
+  sku: string;
+  productId: string;
+  variantId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  /** Envoyés à AfriGes : référence AfriGes du format, mode de vente, articles par carton. */
+  erpRef?: string | null;
+  mode?: 'unite' | 'carton' | 'gros';
+  unitsPerPack?: number | null;
+};
 
 export type Order = {
   number: string;
@@ -89,6 +100,12 @@ export async function sendLeadToCrm(lead: Lead) {
   return post(CRM_API_URL, CRM_API_TOKEN, '/leads', lead, 'crm');
 }
 
+/**
+ * AfriGes : POST <ERP_API_URL>/api/integrations/site-afrisime/commandes (Bearer ERP_API_TOKEN) ; la
+ * commande y devient un bon de commande client « WEB-<numéro> » à valider. AfriGes ne gère que le
+ * Togo (FCFA) : les commandes du Bénin et du Ghana ne sont pas transmises.
+ */
 export async function sendOrderToErp(order: Order) {
-  return post(ERP_API_URL, ERP_API_TOKEN, '/orders', order, 'erp');
+  if ((order.country ?? 'TG') !== 'TG') return false;
+  return post(ERP_API_URL, ERP_API_TOKEN, '/api/integrations/site-afrisime/commandes', order, 'erp');
 }
