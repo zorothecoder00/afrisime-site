@@ -12,7 +12,7 @@ import Breadcrumbs from '../../components/ui/Breadcrumbs.astro';
 import Icon, { type IconName } from '../../components/ui/Icon.astro';
 import { categoryFamily, categoryTree, getCatalog, lowestVariant, modeOffers, topCategories } from '../../lib/catalog';
 import { CURRENCY_LABEL, STATUS_LABELS } from '../../lib/format';
-import { SALE_MODES } from '../../lib/sale-modes';
+import { grosOffersOf, piecePrice, SALE_MODES } from '../../lib/sale-modes';
 import { COUNTRIES, currencyOf, MINOR_UNITS } from '../../lib/countries';
 
 const { products, categories, brands, categoryOf, brandOf } = await getCatalog({ country: Astro.locals.country });
@@ -23,6 +23,11 @@ const unavailable = unavailableSlug ? (await getCatalog()).products.find((x) => 
 // Monnaie du pays : le filtre « Prix » se saisit en FCFA ou en cedis (montants enregistrés en pesewas).
 const currency = currencyOf(Astro.locals.country);
 const major = (n: number | undefined) => (n === undefined ? undefined : n / MINOR_UNITS[currency]);
+/** En gros : meilleur prix ramené à la pièce (toutes unités) ; undefined si le produit n'est pas vendu en gros. */
+const bestPiecePrice = (p: (typeof products)[number]) => {
+  const prices = grosOffersOf(p.data.variants).flatMap((o) => (o.tiers ?? []).map(piecePrice));
+  return prices.length ? Math.min(...prices) : undefined;
+};
 
 const packagings = [...new Set(products.flatMap((p) => p.data.variants.map((v) => v.unit)))].sort();
 const countBy = (fn: (p: (typeof products)[number]) => boolean) => products.filter(fn).length;
@@ -279,7 +284,7 @@ const legend = 'text-sm font-extrabold text-ink';
                 data-categorie={[cat.id, cat.data.parentId].filter(Boolean).join(' ')}
                 data-marque={brand.id}
                 data-price={major(lowestVariant(p).price)}
-                data-price-gros={major(modeOffers(p, 'gros')[0]?.price)}
+                data-price-gros={major(bestPiecePrice(p))}
                 data-dispo={p.data.status}
                 data-badge={p.data.badges.join(' ')}
                 data-format={p.data.variants.map((v) => v.unit).join(' ')}
@@ -422,7 +427,7 @@ const legend = 'text-sm font-extrabold text-ink';
     const min = Number(state.prixMin) || 0;
     const max = Number(state.prixMax) || Infinity;
     const mode = getSaleMode();
-    priceModeHint.textContent = `Prix ${MODE_IN[mode]}${mode === 'gros' ? ' (par pièce, premier palier)' : ''}`;
+    priceModeHint.textContent = `Prix ${MODE_IN[mode]}${mode === 'gros' ? ' (à la pièce, meilleur palier)' : ''}`;
 
     const scored = items
       .map((el) => ({ el, score: searchScore(state.q, el.dataset.search!) }))

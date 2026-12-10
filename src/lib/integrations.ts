@@ -32,7 +32,7 @@ export type OrderLine = {
   name: string;
   unitPrice: number;
   quantity: number;
-  /** Envoyés à AfriGes : référence AfriGes du format, mode de vente, articles par carton. */
+  /** Envoyés à AfriGes : référence AfriGes du format, mode de vente, pièces par unité vendue en gros (carton de 24…). */
   erpRef?: string | null;
   mode?: 'unite' | 'carton' | 'gros';
   unitsPerPack?: number | null;

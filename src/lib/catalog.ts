@@ -286,6 +286,6 @@ export function cartPayload(p: Product, color: string, options: { mode?: SaleMod
     image: p.data.images[0]?.id ?? null,
     mode,
     defaultVariant: options.defaultVariant ?? modeOffers(p, mode)[0]?.variantId ?? lowestVariant(p).id,
-    variants: allOffers(p.data.variants).map(({ id, variantId, mode, label, price, min, max, tiers }) => ({ id, variantId, mode, label, price, min, max, ...(tiers ? { tiers } : {}) })),
+    variants: allOffers(p.data.variants).map(({ id, variantId, mode, label, price, min, max, tiers, unitKey }) => ({ id, variantId, mode, label, price, min, max, ...(tiers ? { tiers, unitKey } : {}) })),
   });
 }

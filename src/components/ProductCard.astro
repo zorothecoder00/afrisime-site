@@ -7,7 +7,7 @@
 import Icon from './ui/Icon.astro';
 import ProductImage from './ui/ProductImage.astro';
 import { canBuyOnline, cartPayload, modeOffers, productUrl, type Brand, type Category, type Product } from '../lib/catalog';
-import { SALE_MODE_IN, SALE_MODES, type SaleMode } from '../lib/sale-modes';
+import { grosOffersOf, piecePrice, SALE_MODE_IN, SALE_MODES, type SaleMode } from '../lib/sale-modes';
 import { BADGE_LABELS, STATUS_LABELS, formatPrice, formatPriceRange } from '../lib/format';
 import { currencyOf } from '../lib/countries';
 
@@ -27,15 +27,18 @@ const priceRange = (prices: number[]) => formatPriceRange(Math.min(...prices), M
 // Par mode : fourchette de prix, formats proposés et quantité minimale. Jusqu'à 3 formats, tous sont
 // listés (séparés par « · ») ; au-delà, les 3 premiers suivis de « … » (liste complète au survol).
 const modes = SALE_MODES.map((mode) => {
-  const offers = modeOffers(product, mode);
+  // En gros : une offre par unité vendue (pièce, carton…) de chaque format.
+  const offers = mode === 'gros' ? grosOffersOf(p.variants) : modeOffers(product, mode);
   const variantLabel = (id: string) => p.variants.find((v) => v.id === id)?.label ?? id;
   const formats = offers.map((o) => {
     const label = variantLabel(o.variantId);
+    if (mode === 'gros' && o.perUnit && o.perUnit > 1) return `${label} (${o.unitName} ×${o.perUnit})`;
     return o.min > 1 ? `${label} (min. ${o.min})` : label;
   });
   const formatsText = formats.length <= 3 ? formats.join(' · ') : `${formats.slice(0, 3).join(' · ')} · …`;
   // En gros : du prix du premier palier au prix du dernier (le plus bas).
-  const prices = offers.flatMap((o) => (o.tiers?.length ? o.tiers.map((t) => t.price) : [o.price]));
+  // En gros : prix ramenés à la pièce (les unités peuvent différer : pièce, carton…).
+  const prices = offers.flatMap((o) => (o.tiers?.length ? o.tiers.map(piecePrice) : [o.price]));
   return { mode, offers, price: prices.length ? priceRange(prices) : '', formats, formatsText };
 });
 const modeLabel = (mode: SaleMode) => ({ unite: '', gros: ' en gros, la pièce' })[mode];

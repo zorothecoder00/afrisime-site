@@ -119,7 +119,7 @@ export async function abandonedCarts(limit = 50, countries: string[] = [...COUNT
         const product = byId.get(i.productId);
         const local = product && productForCountry(product, country);
         const variant = ref && local?.data.variants.find((v) => v.id === ref.variantId);
-        const offer = variant && ref ? offerFor(variant, ref.mode) : undefined;
+        const offer = variant && ref ? offerFor(variant, ref.mode, ref.unit) : undefined;
         return sum + (offer ? tierPrice(offer, i.quantity) : 0) * i.quantity;
       }, 0);
       return [{ ...r, items, country, currency: currencyOf(country), value, count: items.reduce((n, i) => n + i.quantity, 0) }];

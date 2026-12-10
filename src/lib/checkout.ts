@@ -60,10 +60,10 @@ export async function quote(input: {
 
   for (const entry of Array.isArray(input.items) ? input.items.slice(0, MAX_LINES) : []) {
     const product = byId.get(String(entry?.productId));
-    // Identifiant au panier : format et mode de vente (« 25kg », « 25kg@gros »).
+    // Identifiant au panier : format, mode de vente et unité de gros (« 25kg », « 25kg@gros », « 33cl@gros~carton »).
     const ref = parseCartVariantId(String(entry?.variantId ?? ''));
     const variant = ref ? product?.data.variants.find((v) => v.id === ref.variantId) : undefined;
-    const offer = variant && ref ? offerFor(variant, ref.mode) : undefined;
+    const offer = variant && ref ? offerFor(variant, ref.mode, ref.unit) : undefined;
     let quantity = Math.floor(Number(entry?.quantity));
     if (!product || !variant || !offer || !(quantity >= 1 && quantity <= MAX_QTY)) {
       invalid = true;
@@ -81,7 +81,7 @@ export async function quote(input: {
     }
     const unit = offer.mode === 'unite';
     lines.push({
-      sku: unit ? `${product.data.sku}-${variant.id}` : `${product.data.sku}-${variant.id}-${offer.mode.toUpperCase()}`,
+      sku: unit ? `${product.data.sku}-${variant.id}` : `${product.data.sku}-${variant.id}-GROS${offer.unitKey && offer.unitKey !== 'piece' ? `-${offer.unitKey.toUpperCase()}` : ''}`,
       productId: product.id,
       variantId: offer.id,
       name: `${product.data.name} – ${offer.label}`,

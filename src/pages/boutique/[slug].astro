@@ -17,7 +17,7 @@ import { currencyOf } from '../../lib/countries';
 import { BADGE_LABELS, STATUS_LABELS, formatPrice as formatAmount, formatPriceRange } from '../../lib/format';
 import { imageUrl } from '../../lib/media';
 import { listPriceTypes, typedPrice } from '../../lib/price-types';
-import { offerFor, productModes, SALE_MODES } from '../../lib/sale-modes';
+import { grosOffersOf, offerFor, productModes, unitLabel } from '../../lib/sale-modes';
 import { findRedirect } from '../../lib/redirects';
 import { activeZones, commerceOf, contactLinks, getSettings } from '../../lib/settings';
 import { renderRichText } from '../../lib/markdown';
@@ -55,8 +55,12 @@ const isDevis = p.status === 'devis';
 const hasProPrices = p.variants.some((v) => v.proPrice && v.proPrice < v.price);
 // Modes de vente (Unité / Gros) proposés par ce produit, et offres de chaque format (paliers de gros compris).
 const modes = productModes(p.variants);
-const variantOffers = (v: (typeof p.variants)[number]) =>
-  JSON.stringify(Object.fromEntries(SALE_MODES.flatMap((mode) => { const o = offerFor(v, mode); return o ? [[mode, { price: o.price, min: o.min, max: o.max, tiers: o.tiers }]] : []; })));
+// Par format : l'offre à l'unité, et en gros une offre par unité vendue (pièce, carton…) avec ses paliers.
+const variantOffers = (v: (typeof p.variants)[number]) => {
+  const unite = offerFor(v, 'unite')!;
+  const gros = grosOffersOf([v]).map((o) => ({ unitKey: o.unitKey, unitName: o.unitName, perUnit: o.perUnit, label: unitLabel(o.tiers![0]), price: o.price, min: o.min, max: o.max, tiers: o.tiers }));
+  return JSON.stringify({ unite: { price: unite.price, min: unite.min, max: unite.max }, gros });
+};
 // Types de prix (ex. crédit) : ceux ouverts à tous sont dans la page (identique pour tous, cache CDN),
 // les autres sont chargés pour le client connecté (/api/pro-prices).
 const priceTypes = (await listPriceTypes()).filter((t) => t.active && p.variants.some((v) => typedPrice(v, t.id)));
@@ -271,24 +275,20 @@ for (const f of p.features) {
             ) : (
               <>
                 <p class="text-sm font-bold text-ink">Prix à l'unité</p>
-                <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3">
                   {p.variants.map((v) => (
                     <label for={`format-${v.id}`} class="cursor-pointer rounded-xl p-1.5 transition hover:bg-white/70" data-tier={v.id}>
-                      <span class="block text-xs text-muted">{v.label}</span>
-                      <span class="block text-lg font-extrabold leading-tight text-ink sm:text-xl">{formatPrice(v.price)}</span>
-                      {discount(v) > 0 && (
-                        <span class="flex items-center gap-1.5 text-xs">
-                          <s class="text-muted">{formatPrice(v.compareAtPrice!)}</s>
-                          <span class="rounded bg-danger px-1 font-bold text-white">−{discount(v)} %</span>
-                        </span>
-                      )}
+                      {/* Comme Alibaba : prix en titre, prix barré dessous (promotion), puis le format. */}
+                      <span class="block text-2xl font-extrabold leading-tight text-ink">{formatPrice(v.price)}</span>
+                      {discount(v) > 0 && <s class="block text-sm text-muted">{formatPrice(v.compareAtPrice!)}</s>}
+                      <span class="block text-sm text-muted">{v.label}</span>
                     </label>
                   ))}
                 </div>
-                <!-- En gros : paliers du format choisi (rempli par le script), le palier atteint est mis en avant en mode Gros. -->
-                <div class="mt-3 border-t border-accent-500/20 pt-3" data-gros-tiers hidden>
-                  <p class="text-sm font-bold text-ink">Prix en gros, par pièce <span class="font-normal text-muted">(selon le nombre de pièces)</span></p>
-                  <ul class="mt-2 grid gap-1 text-sm sm:grid-cols-2" data-gros-tiers-list></ul>
+                <!-- En gros : grille des paliers du format choisi (remplie par le script) ; le palier atteint est mis en avant en mode Gros. -->
+                <div class="mt-3 rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200" data-gros-tiers hidden>
+                  <p class="text-sm font-bold text-brand-800">Prix en gros <span class="font-normal text-muted">(selon la quantité)</span></p>
+                  <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3" data-gros-tiers-list></div>
                 </div>
                 <p class="mt-3 flex flex-wrap items-baseline gap-x-3 border-t border-accent-500/20 pt-3">
                   <span class="text-sm text-muted">Format choisi :</span>
@@ -356,6 +356,12 @@ for (const f of p.features) {
           </div>
         </fieldset>
 
+        <!-- En gros : unité achetée (pièce, carton…), selon les paliers du format choisi (rempli par le script). -->
+        <fieldset class="mt-5 min-w-0" data-gros-units hidden>
+          <legend class="text-sm font-bold text-ink">Acheter en :</legend>
+          <div class="mt-2 flex flex-wrap gap-2" data-gros-units-list></div>
+        </fieldset>
+
         <!-- Disponibilité et quantité -->
         <div class="mt-5 flex flex-wrap items-center gap-4">
           {
@@ -418,6 +424,7 @@ for (const f of p.features) {
                   data-add-to-cart={cartPayload(product, category.data.color)}
                   data-variant-select="variante"
                   data-mode-select="sale-mode"
+                  data-unit-select="gros-unit"
                   data-qty-input="quantite"
                   data-buy-now
                 >
@@ -429,6 +436,7 @@ for (const f of p.features) {
                   data-add-to-cart={cartPayload(product, category.data.color)}
                   data-variant-select="variante"
                   data-mode-select="sale-mode"
+                  data-unit-select="gros-unit"
                   data-qty-input="quantite"
                 >
                   <Icon name="cart" size={20} />Ajouter au panier
@@ -639,10 +647,13 @@ for (const f of p.features) {
 
   const selectedVariant = () => form.querySelector<HTMLInputElement>('input[name="variante"]:checked')!;
 
-  // Mode de vente (Unité / Gros) et offre du format choisi dans ce mode.
+  // Mode de vente (Unité / Gros), unité de gros (pièce, carton…) et offre du format choisi.
   type OfferData = { price: number; min: number; max: number; tiers?: PriceTier[] };
+  type GrosData = OfferData & { unitKey: string; unitName: string; perUnit: number; label: string };
+  type Offers = { unite?: OfferData; gros?: GrosData[] };
   const tiersBox = document.querySelector<HTMLElement>('[data-gros-tiers]');
-  const offersOf = (input: HTMLInputElement | null) => JSON.parse(input?.dataset.offers || '{}') as Partial<Record<SaleMode, OfferData>>;
+  const unitsBox = document.querySelector<HTMLElement>('[data-gros-units]');
+  const offersOf = (input: HTMLInputElement | null) => JSON.parse(input?.dataset.offers || '{}') as Offers;
   const modeNote = document.querySelector<HTMLElement>('[data-mode-note]');
   const qtyHint = document.querySelector<HTMLElement>('[data-qty-hint]');
   function currentMode(): SaleMode {
@@ -652,6 +663,14 @@ for (const f of p.features) {
     checked.checked = true;
     return isSaleMode(checked.value) ? checked.value : 'unite';
   }
+  /** Offre en cours : à l'unité, ou en gros l'unité choisie (la première par défaut). */
+  function currentOffer(): OfferData | GrosData | undefined {
+    const offers = offersOf(selectedVariant());
+    if (currentMode() === 'unite') return offers.unite;
+    const key = form.querySelector<HTMLInputElement>('input[name="gros-unit"]:checked')?.value;
+    return offers.gros?.find((g) => g.unitKey === key) ?? offers.gros?.[0];
+  }
+  const plural = (word: string, n: number) => (n > 1 && !/[sx]$/.test(word) ? `${word}s` : word);
 
   function renderProPrice() {
     if (!proEl) return;
@@ -679,18 +698,43 @@ for (const f of p.features) {
     );
   }
 
-  // Le palier de prix du format choisi est mis en avant.
+  // Unités de gros du format choisi (boutons « Acheter en : Pièce · Carton de 24 pièces »).
+  function renderUnits() {
+    if (!unitsBox) return;
+    const gros = currentMode() === 'gros' ? (offersOf(selectedVariant()).gros ?? []) : [];
+    unitsBox.hidden = gros.length < 2;
+    const list = unitsBox.querySelector<HTMLElement>('[data-gros-units-list]')!;
+    const previous = form.querySelector<HTMLInputElement>('input[name="gros-unit"]:checked')?.value;
+    const checked = gros.some((g) => g.unitKey === previous) ? previous : gros[0]?.unitKey;
+    list.replaceChildren(
+      ...gros.map((g) => {
+        const label = document.createElement('label');
+        label.className = 'cursor-pointer';
+        const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'gros-unit', value: g.unitKey, checked: g.unitKey === checked, className: 'peer sr-only' });
+        const span = Object.assign(document.createElement('span'), {
+          className: 'inline-block rounded-lg border-2 border-line bg-white px-3.5 py-2 text-sm font-semibold transition hover:border-brand-600 peer-checked:border-brand-700 peer-checked:bg-brand-50 peer-checked:text-brand-800',
+          textContent: g.label,
+        });
+        label.append(input, span);
+        return label;
+      }),
+    );
+  }
+
+  // Prix, quantités et notes selon le mode, l'unité de gros et le format choisis.
   function renderSelection() {
     const input = selectedVariant();
     const mode = currentMode();
-    const offer = offersOf(input)[mode];
-    if (modeNote) modeNote.textContent = !offer ? `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}` : mode === 'gros' ? 'prix de gros, par pièce' : '';
+    renderUnits();
+    const offer = currentOffer();
+    const unitName = mode === 'gros' ? ((offer as GrosData | undefined)?.unitName ?? 'pièce') : '';
+    if (modeNote) modeNote.textContent = !offer ? `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}` : mode === 'gros' ? `prix de gros, par ${unitName}` : '';
     if (compareEl) {
       const compare = mode === 'unite' ? input.dataset.compare : '';
       compareEl.hidden = !compare;
       compareEl.textContent = compare ? formatPrice(Number(compare)) : '';
     }
-    // Quantités autorisées dans ce mode ; boutons d'achat désactivés si le format n'y est pas vendu.
+    // Quantités autorisées (dans l'unité choisie) ; boutons d'achat désactivés si le format n'est pas vendu ainsi.
     if (qty) {
       qty.min = String(offer?.min ?? 1);
       qty.max = String(offer?.max ?? 999);
@@ -699,8 +743,8 @@ for (const f of p.features) {
     renderTierPrice();
     if (qtyHint) {
       const parts = [offer && offer.min > 1 ? `minimum ${offer.min}` : '', offer && offer.max < 999 ? `maximum ${offer.max}` : ''].filter(Boolean);
-      qtyHint.hidden = !parts.length;
-      qtyHint.textContent = parts.length ? `Quantité par commande : ${parts.join(', ')}${mode === 'gros' ? ' pièces' : ''}.` : '';
+      qtyHint.hidden = !parts.length && mode !== 'gros';
+      qtyHint.textContent = mode === 'gros' ? `Quantité en ${plural(unitName, 2)}${parts.length ? ` : ${parts.join(', ')}` : ''}.` : parts.length ? `Quantité par commande : ${parts.join(', ')}.` : '';
     }
     form.querySelectorAll<HTMLButtonElement>('[data-add-to-cart]').forEach((b) => (b.disabled = !offer));
     // Remises (prix barrés) et fourchette des prix à l'unité : masquées en gros.
@@ -717,31 +761,43 @@ for (const f of p.features) {
     renderTypePrices();
   }
 
-  // Prix affiché selon la quantité (paliers de gros) et liste des paliers du format choisi.
+  // Prix affiché selon la quantité, et grille des paliers de gros du format choisi (toutes unités).
   function renderTierPrice() {
     const mode = currentMode();
-    const offer = offersOf(selectedVariant())[mode];
+    const offer = currentOffer();
     const quantity = Number(qty?.value) || offer?.min || 1;
     if (priceEl) priceEl.textContent = offer ? formatPrice(tierPrice(offer, quantity)) : 'Non disponible';
     if (!tiersBox) return;
-    // Paliers de gros du format choisi, affichés dans les deux modes ; le palier atteint n'est mis en avant qu'en gros.
-    const tiers = offersOf(selectedVariant()).gros?.tiers ?? [];
-    tiersBox.hidden = tiers.length < 1;
-    const reached = mode === 'gros' ? tiers.filter((t) => quantity >= t.min).pop() : undefined;
-    tiersBox.querySelector('[data-gros-tiers-list]')!.replaceChildren(
-      ...tiers.map((t) => {
-        const li = document.createElement('li');
-        const on = t === reached;
-        li.className = `flex justify-between gap-3 rounded-lg px-3 py-1.5 ${on ? 'bg-brand-700 font-bold text-white' : 'bg-white ring-1 ring-line'}`;
-        li.append(Object.assign(document.createElement('span'), { textContent: `Dès ${t.min} pièce${t.min > 1 ? 's' : ''}` }), Object.assign(document.createElement('span'), { textContent: formatPrice(t.price) }));
-        return li;
+    const gros = offersOf(selectedVariant()).gros ?? [];
+    tiersBox.hidden = gros.length < 1;
+    const reached = mode === 'gros' && offer?.tiers ? offer.tiers.filter((t) => quantity >= t.min).pop() : undefined;
+    // Comme Alibaba : une case par palier, prix en titre, prix barré dessous (le prix à l'unité pour la même
+    // quantité de pièces, s'il est plus élevé : l'économie du gros), puis les quantités (« 1-9 cartons », « ≥10 cartons »).
+    const rows = gros.flatMap((g) =>
+      (g.tiers ?? []).map((t, k, list) => {
+        const next = list[k + 1];
+        const to = t.max ?? (next ? next.min - 1 : undefined);
+        const unit = plural(t.unit, to ?? t.min);
+        const range = to ? (to === t.min ? `${t.min} ${unit}` : `${t.min}-${to} ${unit}`) : `≥${t.min} ${unit}`;
+        const unitPrice = offersOf(selectedVariant()).unite?.price;
+        const before = unitPrice ? unitPrice * t.perUnit : 0;
+        const on = !!reached && reached.min === t.min && (offer as GrosData).unitKey === g.unitKey;
+        const tile = document.createElement('div');
+        tile.className = `rounded-xl p-1.5 ${on ? 'bg-white ring-2 ring-brand-700' : ''}`;
+        tile.title = t.perUnit > 1 ? `${t.unit} de ${t.perUnit} pièces, soit ${formatPrice(Math.round(t.price / t.perUnit))} la pièce` : '';
+        tile.append(Object.assign(document.createElement('span'), { className: 'block text-2xl font-extrabold leading-tight text-ink', textContent: formatPrice(t.price) }));
+        if (before > t.price) tile.append(Object.assign(document.createElement('s'), { className: 'block text-sm text-muted', textContent: formatPrice(before) }));
+        tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm text-muted', textContent: range + (t.perUnit > 1 ? ` (×${t.perUnit})` : '') }));
+        if (t.equivalent) tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm font-semibold text-brand-700', textContent: t.equivalent }));
+        return tile;
       }),
     );
+    tiersBox.querySelector('[data-gros-tiers-list]')!.replaceChildren(...rows);
   }
 
   form.addEventListener('change', (e) => {
     const name = (e.target as HTMLInputElement).name;
-    if (name === 'variante' || name === 'sale-mode') renderSelection();
+    if (name === 'variante' || name === 'sale-mode' || name === 'gros-unit') renderSelection();
   });
   qty?.addEventListener('input', renderTierPrice);
   renderSelection();

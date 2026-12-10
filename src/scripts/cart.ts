@@ -217,8 +217,9 @@ function toast(message: string, withLink = true) {
 
 // Boutons « Ajouter » : <button data-add-to-cart='{"productId":…}'> (voir cartPayload). Un bouton peut
 // aussi désigner un sélecteur de format (data-variant-select), un sélecteur de mode de vente
-// (data-mode-select, sinon le mode du bouton) et un champ quantité (data-qty-input).
-type PayloadOffer = { id: string; variantId: string; mode: SaleMode; label: string; price: number; min: number; max: number; tiers?: PriceTier[] };
+// (data-mode-select, sinon le mode du bouton), un sélecteur d'unité de gros (data-unit-select : pièce,
+// carton…) et un champ quantité (data-qty-input).
+type PayloadOffer = { id: string; variantId: string; mode: SaleMode; label: string; price: number; min: number; max: number; tiers?: PriceTier[]; unitKey?: string };
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-add-to-cart]');
   if (!button) return;
@@ -228,7 +229,12 @@ document.addEventListener('click', (event) => {
   const wantedMode = checked(button.dataset.modeSelect) ?? base.mode;
   const mode: SaleMode = isSaleMode(wantedMode) ? wantedMode : 'unite';
   const variantId = checked(button.dataset.variantSelect) ?? base.defaultVariant;
-  const offer = offers.find((o) => o.id === cartVariantId(variantId, mode)) ?? (button.dataset.variantSelect ? undefined : offers.find((o) => o.mode === mode));
+  // En gros : l'unité choisie (pièce, carton…), sinon la première du format.
+  const unit = mode === 'gros' ? checked(button.dataset.unitSelect) : undefined;
+  const offer =
+    (mode === 'gros'
+      ? (offers.find((o) => o.variantId === variantId && o.mode === 'gros' && (!unit || o.unitKey === unit)) ?? offers.find((o) => o.variantId === variantId && o.mode === 'gros'))
+      : offers.find((o) => o.id === cartVariantId(variantId, mode))) ?? (button.dataset.variantSelect ? undefined : offers.find((o) => o.mode === mode));
   if (!offer) {
     toast(`Ce format n'est pas vendu ${SALE_MODE_IN[mode]}`, false);
     return;

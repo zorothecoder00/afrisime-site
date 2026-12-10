@@ -7,7 +7,7 @@ import { db } from './db';
 import { sendOrderToErp, type Order } from './integrations';
 import { notifyOrderStatus } from './notifications';
 import { consumePromo } from './promotions';
-import { parseCartVariantId } from './sale-modes';
+import { offerFor, parseCartVariantId } from './sale-modes';
 
 type OrderRow = typeof orders.$inferSelect;
 type LineRow = typeof orderLines.$inferSelect;
@@ -129,7 +129,9 @@ async function withErpRefs(order: Order): Promise<Order> {
       const ref = parseCartVariantId(line.variantId);
       const variant = rows.find((p) => p.id === line.productId)?.variants.find((v) => v.id === (ref?.variantId ?? line.variantId));
       const mode = ref?.mode ?? 'unite';
-      return { ...line, mode, erpRef: variant?.erpRef ?? null, unitsPerPack: null };
+      // En gros : pièces dans l'unité vendue (carton de 24…), pour compter les pièces dans AfriGes.
+      const perUnit = variant && mode === 'gros' ? (offerFor(variant, 'gros', ref?.unit)?.perUnit ?? 1) : 1;
+      return { ...line, mode, erpRef: variant?.erpRef ?? null, unitsPerPack: perUnit > 1 ? perUnit : null };
     }),
   };
 }
