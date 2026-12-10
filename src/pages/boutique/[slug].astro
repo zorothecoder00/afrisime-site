@@ -14,7 +14,7 @@ import VideoPlayer from '../../components/VideoPlayer.astro';
 import ProductImage from '../../components/ui/ProductImage.astro';
 import { canBuyOnline, cartPayload, getCatalog, lowestVariant, productForCountry, productUrl, type Product } from '../../lib/catalog';
 import { currencyOf } from '../../lib/countries';
-import { BADGE_LABELS, STATUS_LABELS, formatPrice as formatAmount, formatPriceRange } from '../../lib/format';
+import { BADGE_LABELS, STATUS_LABELS, formatPrice as formatAmount } from '../../lib/format';
 import { imageUrl } from '../../lib/media';
 import { listPriceTypes, typedPrice } from '../../lib/price-types';
 import { grosOffersOf, offerFor, productModes, unitLabel } from '../../lib/sale-modes';
@@ -59,8 +59,20 @@ const modes = productModes(p.variants);
 const variantOffers = (v: (typeof p.variants)[number]) => {
   const unite = offerFor(v, 'unite')!;
   const gros = grosOffersOf([v]).map((o) => ({ unitKey: o.unitKey, unitName: o.unitName, perUnit: o.perUnit, label: unitLabel(o.tiers![0]), price: o.price, min: o.min, max: o.max, tiers: o.tiers }));
-  return JSON.stringify({ unite: { price: unite.price, min: unite.min, max: unite.max }, gros });
+  return JSON.stringify({ unite: { price: unite.price, min: unite.min, max: unite.max, compare: v.compareAtPrice ?? null, range: unitRange(v) }, gros });
 };
+/**
+ * Quantités du prix à l'unité, comme une case de la grille : du minimum à l'unité jusqu'au maximum
+ * réglé, sinon jusqu'au premier palier de gros à la pièce (« 1-11 pièces »), sinon « ≥1 sac ».
+ */
+function unitRange(v: (typeof p.variants)[number]) {
+  const unite = offerFor(v, 'unite')!;
+  const pieceTiers = grosOffersOf([v]).find((o) => (o.perUnit ?? 1) === 1)?.tiers ?? [];
+  const word = pieceTiers[0]?.unit ?? (v.unit || 'pièce');
+  const plural = (n: number) => (n > 1 && !/[sx]$/.test(word) ? `${word}s` : word);
+  const to = unite.max < 999 ? unite.max : pieceTiers[0] && pieceTiers[0].min - 1 >= unite.min ? pieceTiers[0].min - 1 : undefined;
+  return to ? (to === unite.min ? `${to} ${plural(to)}` : `${unite.min}-${to} ${plural(to)}`) : `≥${unite.min} ${plural(unite.min)}`;
+}
 // Types de prix (ex. crédit) : ceux ouverts à tous sont dans la page (identique pour tous, cache CDN),
 // les autres sont chargés pour le client connecté (/api/pro-prices).
 const priceTypes = (await listPriceTypes()).filter((t) => t.active && p.variants.some((v) => typedPrice(v, t.id)));
@@ -72,8 +84,6 @@ const freeThreshold = commerceOf(settings, country).delivery.freeThreshold;
 const cheapestDelivery = zones.filter((z) => z.fee > 0).sort((a, b) => a.fee - b.fee)[0];
 const pickup = zones.find((z) => z.id === 'retrait');
 
-const prices = p.variants.map((v) => v.price);
-const priceRange = formatPriceRange(Math.min(...prices), Math.max(...prices), currency);
 const discount = (v: (typeof p.variants)[number]) => (v.compareAtPrice && v.compareAtPrice > v.price ? Math.round((1 - v.price / v.compareAtPrice) * 100) : 0);
 const bestDiscount = Math.max(0, ...p.variants.map(discount));
 
@@ -274,31 +284,16 @@ for (const f of p.features) {
               <p class="text-2xl font-extrabold text-ink">Prix sur devis</p>
             ) : (
               <>
-                <p class="text-sm font-bold text-ink">Prix à l'unité</p>
-                <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3">
-                  {p.variants.map((v) => (
-                    <label for={`format-${v.id}`} class="cursor-pointer rounded-xl p-1.5 transition hover:bg-white/70" data-tier={v.id}>
-                      {/* Comme Alibaba : prix en titre, prix barré dessous (promotion), puis le format. */}
-                      <span class="block text-2xl font-extrabold leading-tight text-ink">{formatPrice(v.price)}</span>
-                      {discount(v) > 0 && <s class="block text-sm text-muted">{formatPrice(v.compareAtPrice!)}</s>}
-                      <span class="block text-sm text-muted">{v.label}</span>
-                    </label>
-                  ))}
+                <!-- Comme Alibaba : une grille pour le format choisi, d'abord le prix à l'unité (« 1-11 pièces »), puis les
+                     paliers de gros ; prix en titre, prix barré dessous, quantités. Remplie à nouveau par le script. -->
+                <p class="text-sm font-bold text-ink">Prix <span class="font-normal text-muted">selon la quantité</span></p>
+                <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3" data-price-grid>
+                  <div class="p-1.5">
+                    <span class="block text-2xl font-extrabold leading-tight text-ink">{formatPrice(defaultVariant.price)}</span>
+                    {discount(defaultVariant) > 0 && <s class="block text-sm text-muted">{formatPrice(defaultVariant.compareAtPrice!)}</s>}
+                    <span class="block text-sm text-muted">{unitRange(defaultVariant)}</span>
+                  </div>
                 </div>
-                <!-- En gros : grille des paliers du format choisi (remplie par le script) ; le palier atteint est mis en avant en mode Gros. -->
-                <div class="mt-3 rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200" data-gros-tiers hidden>
-                  <p class="text-sm font-bold text-brand-800">Prix en gros <span class="font-normal text-muted">(selon la quantité)</span></p>
-                  <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3" data-gros-tiers-list></div>
-                </div>
-                <p class="mt-3 flex flex-wrap items-baseline gap-x-3 border-t border-accent-500/20 pt-3">
-                  <span class="text-sm text-muted">Format choisi :</span>
-                  <span class="text-2xl font-extrabold text-brand-900" data-price-display>{formatPrice(defaultVariant.price)}</span>
-                  <span class="text-sm font-semibold text-muted" data-mode-note></span>
-                  <s class="text-sm text-muted" data-compare-display hidden={!defaultVariant.compareAtPrice}>
-                    {defaultVariant.compareAtPrice ? formatPrice(defaultVariant.compareAtPrice) : ''}
-                  </s>
-                  {p.variants.length > 1 && <span class="text-xs text-muted" data-unit-only>(de {priceRange})</span>}
-                </p>
                 {bestDiscount > 0 && (
                   <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger" data-unit-only>
                     <Icon name="tag" size={14} />Jusqu'à −{bestDiscount} % sur ce produit
@@ -374,6 +369,10 @@ for (const f of p.features) {
               </div>
             )
           }
+          {buyable && <p class="text-sm" data-total aria-live="polite"></p>}
+          {/* Mode réellement acheté : « unité », ou « gros » quand la quantité atteint un palier à la pièce (rempli par le script). */}
+          <input type="radio" name="effective-mode" value="unite" class="hidden" checked aria-hidden="true" tabindex="-1" />
+          <input type="radio" name="effective-mode" value="gros" class="hidden" aria-hidden="true" tabindex="-1" />
           <p class="flex items-center gap-2 text-sm">
             <span class:list={['inline-block size-2 rounded-full', statusDot]} />
             <strong>{STATUS_LABELS[p.status]}</strong>
@@ -423,7 +422,7 @@ for (const f of p.features) {
                   class="btn btn-accent !py-3.5 !text-base"
                   data-add-to-cart={cartPayload(product, category.data.color)}
                   data-variant-select="variante"
-                  data-mode-select="sale-mode"
+                  data-mode-select="effective-mode"
                   data-unit-select="gros-unit"
                   data-qty-input="quantite"
                   data-buy-now
@@ -435,7 +434,7 @@ for (const f of p.features) {
                   class="btn btn-primary !py-3.5 !text-base"
                   data-add-to-cart={cartPayload(product, category.data.color)}
                   data-variant-select="variante"
-                  data-mode-select="sale-mode"
+                  data-mode-select="effective-mode"
                   data-unit-select="gros-unit"
                   data-qty-input="quantite"
                 >
@@ -632,8 +631,8 @@ for (const f of p.features) {
   import { clampQuantity, isSaleMode, SALE_MODE_IN, tierPrice, type PriceTier, type SaleMode } from '../../lib/sale-modes';
 
   const form = document.querySelector<HTMLFormElement>('[data-product-form]')!;
-  const priceEl = document.querySelector<HTMLElement>('[data-price-display]');
-  const compareEl = document.querySelector<HTMLElement>('[data-compare-display]');
+  // Total à payer pour la quantité choisie, à côté de la quantité.
+  const totalEl = document.querySelector<HTMLElement>('[data-total]');
   const weightEl = document.querySelector<HTMLElement>('[data-weight-display]');
   const labelEl = document.querySelector<HTMLElement>('[data-variant-label]');
   const proEl = document.querySelector<HTMLElement>('[data-pro-price]');
@@ -650,11 +649,10 @@ for (const f of p.features) {
   // Mode de vente (Unité / Gros), unité de gros (pièce, carton…) et offre du format choisi.
   type OfferData = { price: number; min: number; max: number; tiers?: PriceTier[] };
   type GrosData = OfferData & { unitKey: string; unitName: string; perUnit: number; label: string };
-  type Offers = { unite?: OfferData; gros?: GrosData[] };
-  const tiersBox = document.querySelector<HTMLElement>('[data-gros-tiers]');
+  type Offers = { unite?: OfferData & { compare: number | null; range: string }; gros?: GrosData[] };
+  const priceGrid = document.querySelector<HTMLElement>('[data-price-grid]');
   const unitsBox = document.querySelector<HTMLElement>('[data-gros-units]');
   const offersOf = (input: HTMLInputElement | null) => JSON.parse(input?.dataset.offers || '{}') as Offers;
-  const modeNote = document.querySelector<HTMLElement>('[data-mode-note]');
   const qtyHint = document.querySelector<HTMLElement>('[data-qty-hint]');
   function currentMode(): SaleMode {
     const radios = [...form.querySelectorAll<HTMLInputElement>('input[name="sale-mode"]')];
@@ -671,6 +669,17 @@ for (const f of p.features) {
     return offers.gros?.find((g) => g.unitKey === key) ?? offers.gros?.[0];
   }
   const plural = (word: string, n: number) => (n > 1 && !/[sx]$/.test(word) ? `${word}s` : word);
+  /**
+   * Offre réellement achetée pour une quantité : à l'unité, si la quantité atteint un palier de gros
+   * à la pièce moins cher (ex. 10 à 49 pièces à 4 500 au lieu de 4 750), c'est ce palier qui s'applique.
+   */
+  function effectiveOffer(quantity: number): OfferData | GrosData | undefined {
+    const offer = currentOffer();
+    if (currentMode() !== 'unite') return offer;
+    const piece = offersOf(selectedVariant()).gros?.find((g) => g.perUnit === 1);
+    if (piece && quantity >= piece.min && quantity <= piece.max && tierPrice(piece, quantity) < (offer?.price ?? Infinity)) return piece;
+    return offer;
+  }
 
   function renderProPrice() {
     if (!proEl) return;
@@ -728,12 +737,6 @@ for (const f of p.features) {
     renderUnits();
     const offer = currentOffer();
     const unitName = mode === 'gros' ? ((offer as GrosData | undefined)?.unitName ?? 'pièce') : '';
-    if (modeNote) modeNote.textContent = !offer ? `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}` : mode === 'gros' ? `prix de gros, par ${unitName}` : '';
-    if (compareEl) {
-      const compare = mode === 'unite' ? input.dataset.compare : '';
-      compareEl.hidden = !compare;
-      compareEl.textContent = compare ? formatPrice(Number(compare)) : '';
-    }
     // Quantités autorisées (dans l'unité choisie) ; boutons d'achat désactivés si le format n'est pas vendu ainsi.
     if (qty) {
       qty.min = String(offer?.min ?? 1);
@@ -751,53 +754,58 @@ for (const f of p.features) {
     form.querySelectorAll<HTMLElement>('[data-unit-only]').forEach((el) => (el.hidden = mode !== 'unite'));
     if (weightEl) weightEl.textContent = `${input.dataset.weight} kg`;
     if (labelEl) labelEl.textContent = input.dataset.label ?? '';
-    document.querySelectorAll<HTMLElement>('[data-tier]').forEach((t) => {
-      const on = t.dataset.tier === input.value;
-      t.classList.toggle('bg-white', on);
-      t.classList.toggle('ring-2', on);
-      t.classList.toggle('ring-brand-700', on);
-    });
     renderProPrice();
     renderTypePrices();
   }
 
   // Prix affiché selon la quantité, et grille des paliers de gros du format choisi (toutes unités).
   function renderTierPrice() {
-    const mode = currentMode();
     const offer = currentOffer();
     const quantity = Number(qty?.value) || offer?.min || 1;
-    if (priceEl) priceEl.textContent = offer ? formatPrice(tierPrice(offer, quantity)) : 'Non disponible';
-    if (!tiersBox) return;
-    const gros = offersOf(selectedVariant()).gros ?? [];
-    tiersBox.hidden = gros.length < 1;
-    const reached = mode === 'gros' && offer?.tiers ? offer.tiers.filter((t) => quantity >= t.min).pop() : undefined;
-    // Comme Alibaba : une case par palier, prix en titre, prix barré dessous (le prix à l'unité pour la même
-    // quantité de pièces, s'il est plus élevé : l'économie du gros), puis les quantités (« 1-9 cartons », « ≥10 cartons »).
-    const rows = gros.flatMap((g) =>
+    // Mode réellement acheté (lu par le bouton « Ajouter au panier ») : gros si un palier à la pièce s'applique.
+    const effective = effectiveOffer(quantity);
+    const isGros = !!effective && 'unitKey' in effective;
+    form.querySelectorAll<HTMLInputElement>('input[name="effective-mode"]').forEach((r) => (r.checked = r.value === (isGros ? 'gros' : 'unite')));
+    if (totalEl) {
+      const mode = currentMode();
+      if (!effective) totalEl.textContent = `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}.`;
+      else {
+        const price = tierPrice(effective, quantity);
+        const unit = mode === 'gros' ? plural((effective as GrosData).unitName ?? 'pièce', quantity) : '';
+        totalEl.replaceChildren(
+          `Total : ${quantity}${unit ? ` ${unit}` : ''} × ${formatPrice(price)} = `,
+          Object.assign(document.createElement('strong'), { className: 'text-lg text-brand-900', textContent: formatPrice(price * quantity) }),
+        );
+      }
+    }
+    if (!priceGrid) return;
+    const offers = offersOf(selectedVariant());
+    const gros = offers.gros ?? [];
+    // Toutes les cases ont la même apparence (pas de cadre ni de fond propre au gros).
+    const tile = (price: number, before: number | null, lines: [string, string][]) => {
+      const el = document.createElement('div');
+      el.className = 'p-1.5';
+      el.append(Object.assign(document.createElement('span'), { className: 'block text-2xl font-extrabold leading-tight text-ink', textContent: formatPrice(price) }));
+      if (before && before > price) el.append(Object.assign(document.createElement('s'), { className: 'block text-sm text-muted', textContent: formatPrice(before) }));
+      for (const [className, text] of lines) el.append(Object.assign(document.createElement('span'), { className, textContent: text }));
+      return el;
+    };
+    // 1re case : le prix à l'unité ; puis une case par palier de gros, prix barré = même nombre de pièces au prix à l'unité.
+    const unitTile = offers.unite ? [tile(offers.unite.price, offers.unite.compare, [['block text-sm text-muted', offers.unite.range]])] : [];
+    const grosTiles = gros.flatMap((g) =>
       (g.tiers ?? []).map((t, k, list) => {
         const next = list[k + 1];
         const to = t.max ?? (next ? next.min - 1 : undefined);
         const unit = plural(t.unit, to ?? t.min);
         const range = to ? (to === t.min ? `${t.min} ${unit}` : `${t.min}-${to} ${unit}`) : `≥${t.min} ${unit}`;
-        const unitPrice = offersOf(selectedVariant()).unite?.price;
-        const before = unitPrice ? unitPrice * t.perUnit : 0;
-        const on = !!reached && reached.min === t.min && (offer as GrosData).unitKey === g.unitKey;
-        const tile = document.createElement('div');
-        tile.className = `rounded-xl p-1.5 ${on ? 'bg-white ring-2 ring-brand-700' : ''}`;
-        tile.title = t.perUnit > 1 ? `${t.unit} de ${t.perUnit} pièces, soit ${formatPrice(Math.round(t.price / t.perUnit))} la pièce` : '';
-        tile.append(Object.assign(document.createElement('span'), { className: 'block text-2xl font-extrabold leading-tight text-ink', textContent: formatPrice(t.price) }));
-        if (before > t.price) tile.append(Object.assign(document.createElement('s'), { className: 'block text-sm text-muted', textContent: formatPrice(before) }));
-        tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm text-muted', textContent: range }));
-        // Unité de plusieurs pièces (carton de 24…) : la même plage, calculée en pièces.
-        if (t.perUnit > 1) {
-          const pieces = to ? `${t.min * t.perUnit}-${to * t.perUnit} pièces` : `≥${t.min * t.perUnit} pièces`;
-          tile.append(Object.assign(document.createElement('span'), { className: 'block text-xs text-muted', textContent: `soit ${pieces} (${t.perUnit} par ${t.unit})` }));
-        }
-        if (t.equivalent) tile.append(Object.assign(document.createElement('span'), { className: 'block text-sm font-semibold text-brand-700', textContent: t.equivalent }));
-        return tile;
+        const lines: [string, string][] = [['block text-sm text-muted', range]];
+        if (t.perUnit > 1) lines.push(['block text-xs text-muted', `soit ${to ? `${t.min * t.perUnit}-${to * t.perUnit}` : `≥${t.min * t.perUnit}`} pièces (${t.perUnit} par ${t.unit})`]);
+        if (t.equivalent) lines.push(['block text-sm font-semibold text-brand-700', t.equivalent]);
+        const before = offers.unite ? offers.unite.price * t.perUnit : null;
+        return tile(t.price, before, lines);
       }),
     );
-    tiersBox.querySelector('[data-gros-tiers-list]')!.replaceChildren(...rows);
+    priceGrid.replaceChildren(...unitTile, ...grosTiles);
   }
 
   form.addEventListener('change', (e) => {
