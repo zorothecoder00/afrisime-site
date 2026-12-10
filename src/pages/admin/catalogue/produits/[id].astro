@@ -166,7 +166,9 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
         <section class:list={['card p-5', cardTint(1)]}>
           <h2 class="text-lg">Formats et prix (FCFA)</h2>
           <p class="hint">
-            Réf. AfriGes : code du produit dans AfriGes (PRD-000001 ou référence interne) ; AfriGes met alors à jour le prix et le stock de ce format.
+            <strong>Réf. AfriGes</strong> : tapez le nom ou le code du produit AfriGes et choisissez-le dans la liste. AfriGes met alors à jour chaque jour
+            le prix à l'unité et le stock de ce format ; tout le reste (prix barré, prix pro, types de prix, carton, gros, quantités min / max, Bénin, Ghana)
+            reste saisi ici. Vérifiez le prix du carton et du gros quand le prix à l'unité change.
             Prix : prix à l'unité. Prix barré : ancien prix affiché barré (promotion). Prix pro : réservé aux comptes professionnels validés.
             <strong>Unité, carton et gros</strong> : le client choisit en boutique comment il achète. Carton : prix du carton et nombre d'articles dedans.
             Gros : prix par article. Laissez le prix vide si le format n'est pas vendu au carton ou en gros. Min / max : quantités autorisées par commande
@@ -194,7 +196,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                   <tr data-row>
                     <td class="min-w-40 p-1"><input name={`variants[${i}][label]`} value={v.label} class="input !py-2" placeholder="Sac 25 kg" /></td>
                     <td class="p-1"><input name={`variants[${i}][id]`} value={v.id} class="input !py-2" placeholder="25kg" /></td>
-                    <td class="min-w-32 p-1"><input name={`variants[${i}][erpRef]`} value={v.erpRef ?? ''} class="input !py-2" placeholder="PRD-000001" aria-label={`Référence AfriGes — ${v.label || 'nouveau format'}`} /></td>
+                    <td class="min-w-32 p-1"><input name={`variants[${i}][erpRef]`} value={v.erpRef ?? ''} list="afriges-produits" autocomplete="off" data-erp-ref class="input !py-2" placeholder="PRD-000001" aria-label={`Référence AfriGes — ${v.label || 'nouveau format'}`} /></td>
                     <td class="p-1"><input name={`variants[${i}][price]`} value={v.price || ''} inputmode="numeric" class="input !py-2" /></td>
                     <td class="p-1"><input name={`variants[${i}][compareAtPrice]`} value={v.compareAtPrice ?? ''} inputmode="numeric" class="input !py-2" /></td>
                     <td class="p-1"><input name={`variants[${i}][proPrice]`} value={v.proPrice ?? ''} inputmode="numeric" class="input !py-2" /></td>
@@ -220,6 +222,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
             </table>
           </div>
           <button type="button" class="btn btn-secondary btn-sm mt-3" data-add-row="variants">+ Ajouter un format</button>
+          <datalist id="afriges-produits"></datalist>
         </section>
 
         <section class:list={['card p-5', cardTint(2)]}>
@@ -324,6 +327,34 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
 </AdminLayout>
 
 <script>
+  // Réf. AfriGes : suggestions tirées d'AfriGes pendant la saisie (/api/admin/afriges-produits).
+  {
+    const list = document.getElementById('afriges-produits');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last = '';
+    document.addEventListener('input', (event) => {
+      const input = event.target as HTMLInputElement;
+      if (!list || !input.matches?.('[data-erp-ref]')) return;
+      const q = input.value.trim();
+      clearTimeout(timer);
+      if (q.length < 2 || q === last) return;
+      timer = setTimeout(async () => {
+        last = q;
+        const res = await fetch(`/api/admin/afriges-produits?q=${encodeURIComponent(q)}`).catch(() => null);
+        if (!res?.ok) return;
+        const { produits } = (await res.json()) as { produits: { ref: string; nom: string; prix: number; stock: number | null; unite: string | null }[] };
+        list.replaceChildren(
+          ...produits.filter((p) => p.ref).map((p) => {
+            const option = document.createElement('option');
+            option.value = p.ref;
+            option.label = `${p.nom} — ${p.prix.toLocaleString('fr-FR')} FCFA${p.unite ? ` / ${p.unite}` : ''}${p.stock !== null ? ` — stock ${p.stock}` : ''}`;
+            return option;
+          }),
+        );
+      }, 300);
+    });
+  }
+
   import { initAdminForms } from '../../../../scripts/admin';
   initAdminForms();
 

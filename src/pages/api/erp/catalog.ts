@@ -5,14 +5,15 @@
 //   { "items": [
 //       { "sku": "AFS-CER-001", "status": "disponible", "stock": 120 },
 //       { "sku": "AFS-CER-001-25kg", "price": 22500, "proPrice": 21000 },
-//       { "erpRef": "PRD-000001", "price": 22500, "grosPrice": 21500, "stock": 40 }
+//       { "erpRef": "PRD-000001", "price": 22500, "stock": 40 }
 //   ] }
 //
 // « sku » est la référence produit (statut, stock) ou la référence d'un format
 // (produit + « - » + identifiant du format, comme dans les commandes) pour ses prix.
 // « erpRef » est la référence AfriGes portée par un ou plusieurs formats (colonne « Réf. AfriGes »
-// de la fiche produit) : prix du Togo, prix de gros (si le format est vendu en gros) et stock du
-// format ; le stock du produit devient la somme des stocks de ses formats.
+// de la fiche produit) : prix à l'unité du Togo et stock du format ; le stock du produit devient la
+// somme des stocks de ses formats. Carton, gros, min / max, prix pro, types de prix et prix du
+// Bénin et du Ghana restent gérés sur le site.
 // Stock à 0 sans statut précisé : un produit disponible passe « temporairement indisponible ».
 import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
@@ -69,8 +70,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
             if (next.compareAtPrice !== undefined && next.compareAtPrice <= p) delete next.compareAtPrice;
             if (next.proPrice !== undefined && next.proPrice >= p) delete next.proPrice;
           }
-          const gros = price(item.grosPrice);
-          if (gros !== undefined && gros > 0 && next.sale?.gros) next.sale = { ...next.sale, gros: { ...next.sale.gros, price: gros } };
           if (typeof item.stock === 'number' && Number.isFinite(item.stock) && item.stock >= 0) next.stock = Math.floor(item.stock);
           return next;
         });
