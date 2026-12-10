@@ -1,6 +1,6 @@
 // Panier stocké dans le navigateur. Pour un client connecté, il est aussi sauvegardé
 // sur son compte (/api/cart) et retrouvé sur ses autres appareils.
-import { cartVariantId, clampQuantity, isSaleMode, SALE_MODE_IN, type SaleMode } from '../lib/sale-modes';
+import { cartVariantId, clampQuantity, isSaleMode, SALE_MODE_IN, tierPrice, type PriceTier, type SaleMode } from '../lib/sale-modes';
 import { track } from './analytics';
 import { currentCountry } from './country';
 
@@ -18,9 +18,11 @@ export type CartItem = {
   selected?: boolean;
   /** Marque, pour regrouper les lignes du panier. */
   brandName?: string;
-  /** Quantités autorisées pour ce format et ce mode de vente (unité, carton, gros). */
+  /** Quantités autorisées pour ce format et ce mode de vente (unité, gros). */
   min?: number;
   max?: number;
+  /** En gros : paliers de prix ; le prix suit la quantité. */
+  tiers?: PriceTier[];
 };
 
 const limits = (i: Pick<CartItem, 'min' | 'max'>) => ({ min: i.min ?? 1, max: i.max ?? 999 });
@@ -57,14 +59,25 @@ export const cart = {
   add(item: Omit<CartItem, 'quantity'>, quantity = 1) {
     const items = read();
     const existing = items.find((i) => i.productId === item.productId && i.variantId === item.variantId);
-    if (existing) existing.quantity = clampQuantity(existing.quantity + quantity, limits(item));
-    else items.push({ ...item, quantity: clampQuantity(quantity, limits(item)) });
+    if (existing) {
+      existing.quantity = clampQuantity(existing.quantity + quantity, limits(item));
+      existing.tiers = item.tiers;
+      existing.price = existing.tiers?.length ? tierPrice({ price: item.price, tiers: existing.tiers }, existing.quantity) : item.price;
+    } else {
+      const q = clampQuantity(quantity, limits(item));
+      items.push({ ...item, quantity: q, price: item.tiers?.length ? tierPrice(item, q) : item.price });
+    }
     write(items);
     track('add_to_cart', { item_id: item.productId, variant: item.variantId, value: item.price * quantity });
   },
   setQuantity(productId: string, variantId: string, quantity: number) {
     const items = read()
-      .map((i) => (i.productId === productId && i.variantId === variantId ? { ...i, quantity: quantity > 0 ? clampQuantity(quantity, limits(i)) : 0 } : i))
+      .map((i) => {
+        if (i.productId !== productId || i.variantId !== variantId) return i;
+        const q = quantity > 0 ? clampQuantity(quantity, limits(i)) : 0;
+        // En gros, le prix suit le palier atteint par la nouvelle quantité.
+        return { ...i, quantity: q, price: i.tiers?.length ? tierPrice({ price: i.tiers[0].price, tiers: i.tiers }, q) : i.price };
+      })
       .filter((i) => i.quantity > 0);
     write(items);
   },
@@ -205,7 +218,7 @@ function toast(message: string, withLink = true) {
 // Boutons « Ajouter » : <button data-add-to-cart='{"productId":…}'> (voir cartPayload). Un bouton peut
 // aussi désigner un sélecteur de format (data-variant-select), un sélecteur de mode de vente
 // (data-mode-select, sinon le mode du bouton) et un champ quantité (data-qty-input).
-type PayloadOffer = { id: string; variantId: string; mode: SaleMode; label: string; price: number; min: number; max: number };
+type PayloadOffer = { id: string; variantId: string; mode: SaleMode; label: string; price: number; min: number; max: number; tiers?: PriceTier[] };
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-add-to-cart]');
   if (!button) return;
@@ -235,6 +248,7 @@ document.addEventListener('click', (event) => {
       image: base.image ?? null,
       min: offer.min,
       max: offer.max,
+      ...(offer.tiers?.length ? { tiers: offer.tiers } : {}),
     },
     quantity,
   );

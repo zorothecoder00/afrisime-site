@@ -47,10 +47,10 @@ const defaultVariant = lowestVariant(product);
 const buyable = canBuyOnline(product);
 const isDevis = p.status === 'devis';
 const hasProPrices = p.variants.some((v) => v.proPrice && v.proPrice < v.price);
-// Modes de vente (Unité / Carton / Gros) proposés par ce produit, et offres de chaque format.
+// Modes de vente (Unité / Gros) proposés par ce produit, et offres de chaque format (paliers de gros compris).
 const modes = productModes(p.variants);
 const variantOffers = (v: (typeof p.variants)[number]) =>
-  JSON.stringify(Object.fromEntries(SALE_MODES.flatMap((mode) => { const o = offerFor(v, mode); return o ? [[mode, { price: o.price, min: o.min, max: o.max, units: o.units }]] : []; })));
+  JSON.stringify(Object.fromEntries(SALE_MODES.flatMap((mode) => { const o = offerFor(v, mode); return o ? [[mode, { price: o.price, min: o.min, max: o.max, tiers: o.tiers }]] : []; })));
 // Types de prix (ex. crédit) : ceux ouverts à tous sont dans la page (identique pour tous, cache CDN),
 // les autres sont chargés pour le client connecté (/api/pro-prices).
 const priceTypes = (await listPriceTypes()).filter((t) => t.active && p.variants.some((v) => typedPrice(v, t.id)));
@@ -292,7 +292,7 @@ for (const f of p.features) {
           }
         </div>
 
-        <!-- Mode de vente : à l'unité, au carton ou en gros (si le produit le propose) -->
+        <!-- Mode de vente : à l'unité ou en gros (si le produit le propose) -->
         {modes.length > 1 && buyable && <div class="mt-5"><SaleModeSwitch modes={modes} /></div>}
 
         <!-- Variations -->
@@ -348,6 +348,11 @@ for (const f of p.features) {
             <span class="text-muted">{statusNote}</span>
           </p>
           <p class="w-full text-xs text-muted" data-qty-hint hidden></p>
+          <!-- En gros : paliers de prix du format choisi ; le palier atteint par la quantité est mis en avant. -->
+          <div class="w-full rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200" data-gros-tiers hidden>
+            <p class="text-sm font-bold text-brand-900">Prix de gros par pièce, selon la quantité</p>
+            <ul class="mt-2 grid gap-1 text-sm sm:grid-cols-2" data-gros-tiers-list></ul>
+          </div>
         </div>
 
         <!-- Livraison -->
@@ -524,7 +529,7 @@ for (const f of p.features) {
   import { track } from '../../scripts/analytics';
   import { SYNC_STATE_KEY } from '../../scripts/cart';
   import { getSaleMode } from '../../scripts/sale-mode';
-  import { clampQuantity, isSaleMode, SALE_MODE_IN, type SaleMode } from '../../lib/sale-modes';
+  import { clampQuantity, isSaleMode, SALE_MODE_IN, tierPrice, type PriceTier, type SaleMode } from '../../lib/sale-modes';
 
   const form = document.querySelector<HTMLFormElement>('[data-product-form]')!;
   const priceEl = document.querySelector<HTMLElement>('[data-price-display]');
@@ -542,8 +547,9 @@ for (const f of p.features) {
 
   const selectedVariant = () => form.querySelector<HTMLInputElement>('input[name="variante"]:checked')!;
 
-  // Mode de vente (Unité / Carton / Gros) et offre du format choisi dans ce mode.
-  type OfferData = { price: number; min: number; max: number; units?: number };
+  // Mode de vente (Unité / Gros) et offre du format choisi dans ce mode.
+  type OfferData = { price: number; min: number; max: number; tiers?: PriceTier[] };
+  const tiersBox = document.querySelector<HTMLElement>('[data-gros-tiers]');
   const offersOf = (input: HTMLInputElement | null) => JSON.parse(input?.dataset.offers || '{}') as Partial<Record<SaleMode, OfferData>>;
   const modeNote = document.querySelector<HTMLElement>('[data-mode-note]');
   const qtyHint = document.querySelector<HTMLElement>('[data-qty-hint]');
@@ -586,16 +592,7 @@ for (const f of p.features) {
     const input = selectedVariant();
     const mode = currentMode();
     const offer = offersOf(input)[mode];
-    if (priceEl) priceEl.textContent = offer ? formatPrice(offer.price) : 'Non disponible';
-    if (modeNote) {
-      modeNote.textContent = !offer
-        ? `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}`
-        : mode === 'carton'
-          ? `le carton${offer.units ? ` de ${offer.units}` : ''}`
-          : mode === 'gros'
-            ? 'prix de gros, par article'
-            : '';
-    }
+    if (modeNote) modeNote.textContent = !offer ? `Ce format n'est pas vendu ${SALE_MODE_IN[mode]}` : mode === 'gros' ? 'prix de gros, par pièce' : '';
     if (compareEl) {
       const compare = mode === 'unite' ? input.dataset.compare : '';
       compareEl.hidden = !compare;
@@ -613,13 +610,14 @@ for (const f of p.features) {
       qty.max = String(offer?.max ?? 999);
       qty.value = String(clampQuantity(Number(qty.value), offer ?? { min: 1, max: 999 }));
     }
+    renderTierPrice();
     if (qtyHint) {
       const parts = [offer && offer.min > 1 ? `minimum ${offer.min}` : '', offer && offer.max < 999 ? `maximum ${offer.max}` : ''].filter(Boolean);
       qtyHint.hidden = !parts.length;
-      qtyHint.textContent = parts.length ? `Quantité par commande : ${parts.join(', ')}${mode === 'carton' ? ' cartons' : ''}.` : '';
+      qtyHint.textContent = parts.length ? `Quantité par commande : ${parts.join(', ')}${mode === 'gros' ? ' pièces' : ''}.` : '';
     }
     form.querySelectorAll<HTMLButtonElement>('[data-add-to-cart]').forEach((b) => (b.disabled = !offer));
-    // Remises (prix barrés) et fourchette des prix à l'unité : masquées au carton et en gros.
+    // Remises (prix barrés) et fourchette des prix à l'unité : masquées en gros.
     form.querySelectorAll<HTMLElement>('[data-unit-only]').forEach((el) => (el.hidden = mode !== 'unite'));
     if (weightEl) weightEl.textContent = `${input.dataset.weight} kg`;
     if (labelEl) labelEl.textContent = input.dataset.label ?? '';
@@ -633,10 +631,32 @@ for (const f of p.features) {
     renderTypePrices();
   }
 
+  // Prix affiché selon la quantité (paliers de gros) et liste des paliers du format choisi.
+  function renderTierPrice() {
+    const mode = currentMode();
+    const offer = offersOf(selectedVariant())[mode];
+    const quantity = Number(qty?.value) || offer?.min || 1;
+    if (priceEl) priceEl.textContent = offer ? formatPrice(tierPrice(offer, quantity)) : 'Non disponible';
+    if (!tiersBox) return;
+    const tiers = mode === 'gros' ? (offer?.tiers ?? []) : [];
+    tiersBox.hidden = tiers.length < 1;
+    const reached = tiers.filter((t) => quantity >= t.min).pop();
+    tiersBox.querySelector('[data-gros-tiers-list]')!.replaceChildren(
+      ...tiers.map((t) => {
+        const li = document.createElement('li');
+        const on = t === reached;
+        li.className = `flex justify-between gap-3 rounded-lg px-3 py-1.5 ${on ? 'bg-brand-700 font-bold text-white' : 'bg-white ring-1 ring-line'}`;
+        li.append(Object.assign(document.createElement('span'), { textContent: `Dès ${t.min} pièce${t.min > 1 ? 's' : ''}` }), Object.assign(document.createElement('span'), { textContent: formatPrice(t.price) }));
+        return li;
+      }),
+    );
+  }
+
   form.addEventListener('change', (e) => {
     const name = (e.target as HTMLInputElement).name;
     if (name === 'variante' || name === 'sale-mode') renderSelection();
   });
+  qty?.addEventListener('input', renderTierPrice);
   renderSelection();
 
   form.querySelectorAll<HTMLButtonElement>('[data-qty-step]').forEach((b) =>
@@ -644,6 +664,7 @@ for (const f of p.features) {
       if (!qty) return;
       const next = (Number(qty.value) || 1) + Number(b.dataset.qtyStep);
       qty.value = String(clampQuantity(next, { min: Number(qty.min) || 1, max: Number(qty.max) || 999 }));
+      renderTierPrice();
     }),
   );
 

@@ -15,7 +15,7 @@ export type QuoteLine = {
   unitPrice: number;
   publicPrice: number;
   quantity: number;
-  /** Quantités autorisées (mode unité, carton ou gros). */
+  /** Quantités autorisées (mode unité ou gros). */
   min: number;
   max: number;
 };

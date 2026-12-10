@@ -119,7 +119,7 @@ export async function pushOrderToErp(row: OrderRow) {
   return false;
 }
 
-/** Ajoute à chaque ligne la référence AfriGes du format, le mode de vente et les articles par carton (fiche produit actuelle). */
+/** Ajoute à chaque ligne la référence AfriGes du format et le mode de vente (fiche produit actuelle). */
 async function withErpRefs(order: Order): Promise<Order> {
   const ids = [...new Set(order.lines.map((l) => l.productId))];
   const rows = ids.length ? await db.select({ id: products.id, variants: products.variants }).from(products).where(inArray(products.id, ids)) : [];
@@ -129,7 +129,7 @@ async function withErpRefs(order: Order): Promise<Order> {
       const ref = parseCartVariantId(line.variantId);
       const variant = rows.find((p) => p.id === line.productId)?.variants.find((v) => v.id === (ref?.variantId ?? line.variantId));
       const mode = ref?.mode ?? 'unite';
-      return { ...line, mode, erpRef: variant?.erpRef ?? null, unitsPerPack: mode === 'carton' ? (variant?.sale?.carton?.units ?? null) : null };
+      return { ...line, mode, erpRef: variant?.erpRef ?? null, unitsPerPack: null };
     }),
   };
 }

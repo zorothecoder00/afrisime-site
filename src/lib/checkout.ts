@@ -6,7 +6,7 @@ import { canBuyOnline, getCatalog, unitPriceFor } from './catalog';
 import { canUsePriceType, listPriceTypes, typedPrice } from './price-types';
 import { computeTotals } from './pricing';
 import { checkPromo } from './promotions';
-import { clampQuantity, MAX_QTY, offerFor, parseCartVariantId } from './sale-modes';
+import { clampQuantity, MAX_QTY, offerFor, parseCartVariantId, tierPrice } from './sale-modes';
 import { activeZones, commerceOf, getSettings } from './settings';
 import { currencyOf, DEFAULT_COUNTRY, type CountryCode } from './countries';
 
@@ -28,7 +28,7 @@ export type QuotedLine = {
   unitPrice: number;
   publicPrice: number;
   quantity: number;
-  /** Quantités autorisées pour ce format dans ce mode (unité, carton, gros). */
+  /** Quantités autorisées pour ce format dans ce mode (unité, gros). */
   min: number;
   max: number;
 };
@@ -60,7 +60,7 @@ export async function quote(input: {
 
   for (const entry of Array.isArray(input.items) ? input.items.slice(0, MAX_LINES) : []) {
     const product = byId.get(String(entry?.productId));
-    // Identifiant au panier : format et mode de vente (« 25kg », « 25kg@carton », « 25kg@gros »).
+    // Identifiant au panier : format et mode de vente (« 25kg », « 25kg@gros »).
     const ref = parseCartVariantId(String(entry?.variantId ?? ''));
     const variant = ref ? product?.data.variants.find((v) => v.id === ref.variantId) : undefined;
     const offer = variant && ref ? offerFor(variant, ref.mode) : undefined;
@@ -92,8 +92,9 @@ export async function quote(input: {
       brandName: brandOf(product).data.name,
       image: product.data.images[0]?.id ?? null,
       // Prix pro et types de prix (crédit…) ne concernent que la vente à l'unité.
-      unitPrice: unit ? unitPriceFor(variant, pro) : offer.price,
-      publicPrice: offer.price,
+      // En gros : prix du palier atteint par la quantité.
+      unitPrice: unit ? unitPriceFor(variant, pro) : tierPrice(offer, quantity),
+      publicPrice: unit ? offer.price : tierPrice(offer, quantity),
       quantity,
       min: offer.min,
       max: offer.max,

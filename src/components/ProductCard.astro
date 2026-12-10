@@ -31,13 +31,14 @@ const modes = SALE_MODES.map((mode) => {
   const variantLabel = (id: string) => p.variants.find((v) => v.id === id)?.label ?? id;
   const formats = offers.map((o) => {
     const label = variantLabel(o.variantId);
-    if (mode === 'carton') return o.units ? `${label} (×${o.units})` : label;
     return o.min > 1 ? `${label} (min. ${o.min})` : label;
   });
   const formatsText = formats.length <= 3 ? formats.join(' · ') : `${formats.slice(0, 3).join(' · ')} · …`;
-  return { mode, offers, price: offers.length ? priceRange(offers.map((o) => o.price)) : '', formats, formatsText };
+  // En gros : du prix du premier palier au prix du dernier (le plus bas).
+  const prices = offers.flatMap((o) => (o.tiers?.length ? o.tiers.map((t) => t.price) : [o.price]));
+  return { mode, offers, price: prices.length ? priceRange(prices) : '', formats, formatsText };
 });
-const modeLabel = (mode: SaleMode) => ({ unite: '', carton: ' le carton', gros: ' en gros' })[mode];
+const modeLabel = (mode: SaleMode) => ({ unite: '', gros: ' en gros, la pièce' })[mode];
 
 // Meilleure remise parmi les formats en promotion (prix barré).
 const promo = p.variants

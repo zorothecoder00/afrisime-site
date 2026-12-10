@@ -5,7 +5,7 @@ import { brands, categories, media, orderLines, orders, products, type ProductFe
 import { cached, invalidate } from './cache';
 import { db } from './db';
 import { DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
-import { allOffers, offerFor, type Offer, type SaleMode } from './sale-modes';
+import { allOffers, grosTiers, offerFor, type Offer, type SaleMode } from './sale-modes';
 
 export type ImageRef = { id: string; alt: string; width: number | null; height: number | null };
 
@@ -146,25 +146,36 @@ async function loadCatalog(includeUnpublished: boolean) {
 /**
  * Prix d'un format dans un pays : Togo = prix de base ; Bénin = prix du Bénin s'il est saisi, sinon
  * ceux du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null).
- * Carton et gros : prix du pays, quantités et articles par carton du Togo. Le prix pro et les types de
- * prix (crédit…) restent propres au Togo et au Bénin sans prix spécifique.
+ * Gros : paliers du Togo, au prix du pays saisi pour chaque palier (Bénin : prix du Togo à défaut ;
+ * Ghana : un palier sans prix en cedis n'y est pas proposé). Le prix pro et les types de prix (crédit…)
+ * restent propres au Togo et au Bénin sans prix spécifique.
  */
 export function variantForCountry(v: ProductVariant, country: CountryCode): ProductVariant | null {
   const { byCountry, ...base } = v;
   if (country === DEFAULT_COUNTRY) return base;
   const local = byCountry?.[country as Exclude<CountryCode, 'TG'>];
   if (!local) return country === 'BJ' ? base : null;
-  const sale = (mode: 'carton' | 'gros', price: number | undefined) =>
-    price ? { ...(base.sale?.[mode] ?? {}), price } : country === 'BJ' ? base.sale?.[mode] : undefined;
-  const carton = sale('carton', local.cartonPrice);
-  const gros = sale('gros', local.grosPrice);
+  const code = country as 'BJ' | 'GH';
+  const baseGros = base.sale?.gros;
+  // Paliers au prix du pays ; ancien prix de gros unique du pays : un seul palier.
+  const tiers = baseGros?.tiers?.length
+    ? baseGros.tiers.flatMap((t) => {
+        const price = t.byCountry?.[code] ?? (code === 'BJ' ? t.price : undefined);
+        return price ? [{ min: t.min, price }] : [];
+      })
+    : local.grosPrice
+      ? [{ min: grosTiers(baseGros)[0]?.min ?? 1, price: local.grosPrice }]
+      : code === 'BJ'
+        ? grosTiers(baseGros)
+        : [];
+  const gros = tiers.length ? { tiers, ...(baseGros?.max ? { max: baseGros.max } : {}) } : undefined;
   return {
     ...base,
     price: local.price,
     compareAtPrice: local.compareAtPrice,
     proPrice: undefined,
     prices: undefined,
-    sale: { ...(base.sale?.unite ? { unite: base.sale.unite } : {}), ...(carton ? { carton } : {}), ...(gros ? { gros } : {}) },
+    sale: { ...(base.sale?.unite ? { unite: base.sale.unite } : {}), ...(gros ? { gros } : {}) },
   };
 }
 
@@ -251,14 +262,14 @@ export function unitPriceFor(variant: ProductVariant, isPro: boolean) {
   return isPro && variant.proPrice && variant.proPrice < variant.price ? variant.proPrice : variant.price;
 }
 
-/** Offres d'un produit dans un mode de vente (unité, carton, gros), de la moins chère à la plus chère. */
+/** Offres d'un produit dans un mode de vente (unité, gros), de la moins chère à la plus chère. */
 export function modeOffers(p: Product, mode: SaleMode): Offer[] {
   return p.data.variants.flatMap((v) => offerFor(v, mode) ?? []).sort((a, b) => a.price - b.price);
 }
 
 /**
- * Données passées au bouton « Ajouter au panier » : toutes les offres du produit (unité, carton,
- * gros). Le bouton ajoute l'offre du mode `mode` pour le format choisi (le moins cher par défaut).
+ * Données passées au bouton « Ajouter au panier » : toutes les offres du produit (unité, gros, avec
+ * ses paliers). Le bouton ajoute l'offre du mode `mode` pour le format choisi (le moins cher par défaut).
  */
 export function cartPayload(p: Product, color: string, options: { mode?: SaleMode; defaultVariant?: string } = {}) {
   const mode = options.mode ?? 'unite';
@@ -270,6 +281,6 @@ export function cartPayload(p: Product, color: string, options: { mode?: SaleMod
     image: p.data.images[0]?.id ?? null,
     mode,
     defaultVariant: options.defaultVariant ?? modeOffers(p, mode)[0]?.variantId ?? lowestVariant(p).id,
-    variants: allOffers(p.data.variants).map(({ id, variantId, mode, label, price, min, max }) => ({ id, variantId, mode, label, price, min, max })),
+    variants: allOffers(p.data.variants).map(({ id, variantId, mode, label, price, min, max, tiers }) => ({ id, variantId, mode, label, price, min, max, ...(tiers ? { tiers } : {}) })),
   });
 }

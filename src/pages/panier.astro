@@ -193,8 +193,11 @@ import { cardTint } from '../lib/tints';
     check.addEventListener('change', () => cart.setSelected([keyOf(item)], check.checked));
     li.querySelector('[data-name]')!.textContent = item.name;
     li.querySelector('[data-variant]')!.textContent = `Format : ${item.variantLabel}`;
-    // Prix du carton, prix de gros par article, ou prix à l'unité (mode porté par l'identifiant du format).
-    const per = item.variantId.endsWith('@carton') ? 'le carton' : item.variantId.endsWith('@gros') ? 'l’article (prix de gros)' : 'l’unité';
+    // Prix de gros par pièce (selon le palier atteint) ou prix à l'unité (mode porté par l'identifiant du format).
+    const nextTier = item.tiers?.find((t) => t.min > item.quantity);
+    const per = item.variantId.endsWith('@gros')
+      ? `la pièce (prix de gros${nextTier ? ` ; ${formatPrice(nextTier.price)} dès ${nextTier.min}` : ''})`
+      : 'l’unité';
     const range = [item.min && item.min > 1 ? `min. ${item.min}` : '', item.max && item.max < 999 ? `max. ${item.max}` : ''].filter(Boolean).join(', ');
     li.querySelector('[data-unit-price]')!.textContent = `${formatPrice(item.price)} ${per}${range ? ` · ${range}` : ''}`;
     li.querySelector('[data-line-total]')!.textContent = formatPrice(item.price * item.quantity);
@@ -316,6 +319,7 @@ import { cardTint } from '../lib/tints';
         brandName: l.brandName,
         min: l.min,
         max: l.max,
+        ...(before?.tiers ? { tiers: before.tiers } : {}),
         selected: before ? isSelected(before) : true,
       };
     });

@@ -153,11 +153,8 @@
 
 /* Modes de vente (Unité / Carton / Gros, src/scripts/sale-mode.ts) : seuls les prix et boutons
    du mode choisi sont affichés. Mode par défaut : l'unité. */
-[data-mode-price="carton"],
 [data-mode-price="gros"],
-html[data-sale-mode="carton"] [data-mode-price="unite"],
 html[data-sale-mode="gros"] [data-mode-price="unite"] { display: none; }
-html[data-sale-mode="carton"] [data-mode-price="carton"],
 html[data-sale-mode="gros"] [data-mode-price="gros"] { display: block; }
 
 /* Textes mis en forme depuis le back-office (barre d'outils, src/scripts/rich-text.ts) :

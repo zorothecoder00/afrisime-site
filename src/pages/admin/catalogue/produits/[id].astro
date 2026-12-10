@@ -9,7 +9,7 @@ import { products } from '../../../../db/schema';
 import { deny, str } from '../../../../lib/admin';
 import { audit } from '../../../../lib/audit';
 import { categoryPath, categoryTree, getCatalog, invalidateCatalog } from '../../../../lib/catalog';
-import { keptImages, parseProductForm, PRODUCT_BADGES } from '../../../../lib/catalog-admin';
+import { keptImages, MAX_GROS_TIERS, parseProductForm, PRODUCT_BADGES } from '../../../../lib/catalog-admin';
 import { db } from '../../../../lib/db';
 import { BADGE_LABELS, STATUS_LABELS } from '../../../../lib/format';
 import { existingImageIds, imageUrl, storeUpload, uploadedImageIds, UploadError } from '../../../../lib/media';
@@ -99,48 +99,24 @@ const { products: all, categories, brands } = await getCatalog({ includeUnpublis
 // Une colonne par type de prix (Catalogue › Types de prix), y compris les types désactivés pour ne pas perdre leurs prix.
 const priceTypes = await listPriceTypes();
 const imageMeta = new Map(all.flatMap((p) => p.data.images).map((i) => [i.id, i]));
-// Blocs Unité / Carton / Gros de chaque format (champs lus par parseProductForm).
-type SaleKey = 'price' | 'units' | 'min' | 'max';
-const saleGroups: { mode: 'unite' | 'carton' | 'gros'; title: string; hint: string; fields: { key: SaleKey; name: string; label: string }[] }[] = [
-  {
-    mode: 'unite',
-    title: "Vente à l'unité",
-    hint: 'Quantités autorisées par commande, en articles. Vide : de 1 à 999.',
-    fields: [
-      { key: 'min', name: 'unite_min', label: 'Quantité minimum (articles)' },
-      { key: 'max', name: 'unite_max', label: 'Quantité maximum (articles)' },
-    ],
-  },
-  {
-    mode: 'carton',
-    title: 'Vente au carton (facultatif)',
-    hint: 'Prix vide : ce format ne se vend pas au carton. Les quantités se comptent en cartons.',
-    fields: [
-      { key: 'price', name: 'carton_price', label: "Prix d'un carton (FCFA)" },
-      { key: 'units', name: 'carton_units', label: "Nombre d'articles dans un carton" },
-      { key: 'min', name: 'carton_min', label: 'Cartons minimum par commande' },
-      { key: 'max', name: 'carton_max', label: 'Cartons maximum par commande' },
-    ],
-  },
-  {
-    mode: 'gros',
-    title: 'Vente en gros (facultatif)',
-    hint: "Prix vide : pas de vente en gros. Le client paie ce prix pour chaque article ; les quantités se comptent en articles (ex. à partir de 50).",
-    fields: [
-      { key: 'price', name: 'gros_price', label: 'Prix de gros, par article (FCFA)' },
-      { key: 'min', name: 'gros_min', label: 'Quantité minimum (articles)' },
-      { key: 'max', name: 'gros_max', label: 'Quantité maximum (articles)' },
-    ],
-  },
-];
 // Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis), affichés si le pays est coché.
 const saleCountries = (draft.countries?.length ? draft.countries : ['TG']).filter(isCountry);
 const countryFields = [
   { key: 'price', name: 'price', label: "Prix d'un article" },
   { key: 'compareAtPrice', name: 'compare', label: 'Prix barré' },
-  { key: 'cartonPrice', name: 'carton', label: "Prix d'un carton" },
-  { key: 'grosPrice', name: 'gros', label: 'Prix de gros, par article' },
 ];
+// Paliers de gros d'un format pour le formulaire (l'ancien prix de gros unique devient le premier palier).
+const tierRows = (v: (typeof variants)[number]) => {
+  const g = v.sale?.gros;
+  const list = g?.tiers?.length
+    ? g.tiers.map((t) => ({ min: t.min, price: t.price, bj: t.byCountry?.BJ, gh: t.byCountry?.GH }))
+    : g?.price
+      ? [{ min: g.min ?? 1, price: g.price, bj: v.byCountry?.BJ?.grosPrice, gh: v.byCountry?.GH?.grosPrice }]
+      : [];
+  return Array.from({ length: MAX_GROS_TIERS }, (_, k) => list[k] ?? { min: undefined, price: undefined, bj: undefined, gh: undefined });
+};
+/** Paliers affichés : ceux remplis (un vide au moins) ; les autres via « + Ajouter un palier de prix ». */
+const visibleTiers = (v: (typeof variants)[number]) => Math.max(1, tierRows(v).filter((t) => t.min !== undefined).length);
 const countryValue = (v: (typeof variants)[number], country: 'BJ' | 'GH', key: string) =>
   amountInput((v.byCountry?.[country] as Record<string, number> | undefined)?.[key], currencyOf(country));
 const variants = draft.variants?.length ? draft.variants : [{ id: '', label: '', price: 0, unit: 'unité', weightKg: 0 }];
@@ -228,19 +204,51 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                   </div>
                 </fieldset>
 
-                <div class="mt-4 grid gap-4 lg:grid-cols-3">
-                  {saleGroups.map((g) => (
-                    <fieldset class="rounded-lg border border-line p-3">
-                      <legend class="px-1 text-sm font-semibold text-brand-700">{g.title}</legend>
-                      <p class="text-xs text-muted">{g.hint}</p>
-                      <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                        {g.fields.map((f) => (
-                          <label class="block"><span class="label text-xs">{f.label}</span><input name={`variants[${i}][${f.name}]`} value={v.sale?.[g.mode]?.[f.key] ?? ''} inputmode="numeric" class="input" /></label>
-                        ))}
+                <fieldset class="mt-4 rounded-lg border border-line p-3">
+                  <legend class="px-1 text-sm font-semibold text-brand-700">Vente à l'unité</legend>
+                  <p class="flex flex-wrap items-center gap-2 text-sm">
+                    Le client peut commander de
+                    <input name={`variants[${i}][unite_min]`} value={v.sale?.unite?.min ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" placeholder="1" aria-label="Quantité minimum à l'unité" />
+                    à
+                    <input name={`variants[${i}][unite_max]`} value={v.sale?.unite?.max ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" placeholder="999" aria-label="Quantité maximum à l'unité" />
+                    pièces par commande.
+                    <span class="text-xs text-muted">(Vide : de 1 à 999.)</span>
+                  </p>
+                </fieldset>
+
+                <fieldset class="mt-4 rounded-lg border border-line p-3" data-gros-block>
+                  <legend class="px-1 text-sm font-semibold text-brand-700">Vente en gros (facultatif)</legend>
+                  <p class="text-sm text-muted">
+                    Plus le client achète de pièces, moins chaque pièce coûte. Pour chaque <strong>palier de prix</strong>, indiquez à partir de combien de pièces il s'applique,
+                    et le prix d'<strong>une</strong> pièce. Laissez vide si ce format ne se vend pas en gros.
+                  </p>
+                  <div class="mt-3 space-y-2">
+                    {tierRows(v).map((t, k) => (
+                      <div class="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 text-sm ring-1 ring-line" data-tier-row hidden={k >= visibleTiers(v)}>
+                        <span class="badge badge-populaire shrink-0">Palier {k + 1}</span>
+                        <span>À partir de</span>
+                        <input name={`variants[${i}][gros_min_${k + 1}]`} value={t.min ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" placeholder={String([10, 50, 100, 200, 500, 900][k])} aria-label={`Palier ${k + 1} : à partir de combien de pièces`} data-tier-min />
+                        <span>pièces achetées, une pièce coûte</span>
+                        <input name={`variants[${i}][gros_price_${k + 1}]`} value={t.price ?? ''} inputmode="numeric" class="input !w-28 !py-1.5" aria-label={`Palier ${k + 1} : prix d'une pièce au Togo, en FCFA`} data-tier-price />
+                        <span>FCFA</span>
+                        <span class="inline-flex items-center gap-1.5 text-muted" data-country-col="BJ">· <Flag country="BJ" /> Bénin <input name={`variants[${i}][gros_bj_${k + 1}]`} value={amountInput(t.bj, 'XOF')} inputmode="decimal" class="input !w-24 !py-1.5" aria-label={`Palier ${k + 1} : prix d'une pièce au Bénin, en FCFA`} /> FCFA</span>
+                        <span class="inline-flex items-center gap-1.5 text-muted" data-country-col="GH">· <Flag country="GH" /> Ghana <input name={`variants[${i}][gros_gh_${k + 1}]`} value={amountInput(t.gh, 'GHS')} inputmode="decimal" class="input !w-24 !py-1.5" aria-label={`Palier ${k + 1} : prix d'une pièce au Ghana, en cedis`} /> GH₵</span>
                       </div>
-                    </fieldset>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm mt-2" data-add-tier>+ Ajouter un palier de prix</button>
+                  <p class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    En gros, le client peut commander au plus
+                    <input name={`variants[${i}][gros_max]`} value={v.sale?.gros?.max ?? ''} inputmode="numeric" class="input !w-20 !py-1.5" placeholder="999" aria-label="Quantité maximum par commande en gros" />
+                    pièces par commande. <span class="text-xs text-muted">(Vide : 999.)</span>
+                  </p>
+                  <div class="mt-3 rounded-lg bg-brand-50 p-3 text-sm ring-1 ring-brand-200">
+                    <p class="font-semibold text-brand-900">Ce que paiera le client (Togo) :</p>
+                    <ul class="mt-1 list-disc space-y-0.5 pl-5" data-tier-summary></ul>
+                  </div>
+                  <p class="mt-2 text-xs text-muted" data-country-col="BJ">Bénin : un prix laissé vide reprend celui du Togo.</p>
+                  <p class="mt-1 text-xs text-muted" data-country-col="GH">Ghana : un palier sans prix en cedis n'y est pas proposé.</p>
+                </fieldset>
 
                 {(['BJ', 'GH'] as const).map((c) => (
                   <fieldset class="mt-4" data-country-col={c}>
@@ -258,7 +266,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
           <button type="button" class="btn btn-secondary btn-sm mt-3" data-add-row="variants">+ Ajouter un format</button>
           <p class="hint mt-3">
             <strong>Réf. AfriGes</strong> : AfriGes met alors à jour chaque jour le prix d'un article au Togo et le stock de ce format. Tout le reste (prix barré, prix pro,
-            types de prix, carton, gros, quantités, Bénin, Ghana) reste saisi ici : vérifiez le prix du carton et du gros quand le prix d'un article change.
+            types de prix, paliers de gros, quantités, Bénin, Ghana) reste saisi ici : vérifiez les paliers de gros quand le prix d'un article change.
           </p>
           <datalist id="afriges-produits"></datalist>
         </section>
@@ -414,6 +422,45 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
   toggles.forEach((t) => t.addEventListener('change', showCountryColumns));
   // Une ligne de format ajoutée reprend l'état des colonnes.
   document.querySelector('[data-add-row="variants"]')?.addEventListener('click', () => setTimeout(showCountryColumns));
+  // Vente en gros : « + Ajouter un palier de prix » affiche la ligne suivante ; le résumé
+  // « Ce que paiera le client » suit la saisie.
+  const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
+  function renderTierSummary(block: HTMLElement) {
+    const list = block.querySelector<HTMLElement>('[data-tier-summary]');
+    if (!list) return;
+    const tiers = [...block.querySelectorAll<HTMLElement>('[data-tier-row]')]
+      .map((row) => ({ min: Number(row.querySelector<HTMLInputElement>('[data-tier-min]')?.value), price: Number(row.querySelector<HTMLInputElement>('[data-tier-price]')?.value) }))
+      .filter((t) => t.min > 0 && t.price > 0)
+      .sort((a, b) => a.min - b.min);
+    const max = Number(block.querySelector<HTMLInputElement>('input[name$="[gros_max]"]')?.value) || 999;
+    const lines = tiers.length
+      ? tiers.map((t, k) => {
+          const next = tiers[k + 1];
+          const range = next ? `de ${t.min} à ${next.min - 1} pièces` : max < 999 ? `de ${t.min} à ${max} pièces` : `${t.min} pièces et plus`;
+          const warn = k > 0 && !(t.price < tiers[k - 1].price) ? ' ⚠ ce prix devrait être plus bas que celui du palier précédent' : '';
+          return `${range} : ${fcfa(t.price)} la pièce${warn}`;
+        })
+      : ['Pas de vente en gros pour ce format (aucun palier rempli).'];
+    list.replaceChildren(...lines.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  }
+  document.querySelectorAll<HTMLElement>('[data-gros-block]').forEach(renderTierSummary);
+  document.addEventListener('input', (event) => {
+    const block = (event.target as HTMLElement).closest<HTMLElement>('[data-gros-block]');
+    if (block) renderTierSummary(block);
+  });
+  document.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-add-tier]');
+    if (!button) return;
+    const block = button.closest<HTMLElement>('[data-gros-block]');
+    const next = block?.querySelector<HTMLElement>('[data-tier-row][hidden]');
+    if (next) {
+      next.hidden = false;
+      next.querySelector('input')?.focus();
+    }
+    if (!block?.querySelector('[data-tier-row][hidden]')) button.disabled = true;
+  });
+  // Nouveau format (copie du dernier) : son résumé est recalculé.
+  document.querySelector('[data-add-row="variants"]')?.addEventListener('click', () => setTimeout(() => document.querySelectorAll<HTMLElement>('[data-gros-block]').forEach(renderTierSummary)));
   // Numéro affiché de chaque format (« Format 1, 2… ») après un ajout ou un retrait.
   const formatList = document.querySelector<HTMLElement>('[data-rows="variants"]');
   if (formatList)

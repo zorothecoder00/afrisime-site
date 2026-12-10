@@ -53,7 +53,7 @@ AfriGes est le logiciel de gestion de l'entreprise (stocks, dépôts, ventes, li
 | Rejetée ou annulée | Annulée (avec le motif du rejet) |
 
 - **Articles** : chaque article est rattaché au produit AfriGes grâce à la **Réf. AfriGes** de son format (voir 5). Sans référence, il arrive en ligne « hors catalogue » : il faut l'associer à un produit dans AfriGes avant de valider la commande.
-- **Carton** : la quantité est convertie en unités (2 cartons de 12 = 24 unités).
+- **Gros** : la quantité est en pièces, au prix du palier atteint (voir 5).
 - **Prix** : ceux payés par le client sur le site ; la remise d'un code promo est répartie sur les articles ; les frais de livraison figurent dans les notes du bon.
 - **Bénin et Ghana** : AfriGes ne gère que le Togo. Ces commandes ne sont pas transmises et se traitent entièrement sur le site (statuts à changer dans la fiche commande).
 - **Commandes anciennes** : seules les commandes passées depuis la mise en service de la liaison partent automatiquement. Une commande plus ancienne peut être envoyée avec « Envoyer à AfriGes » sur sa fiche.
@@ -81,13 +81,13 @@ Un client qui s'inscrit comme « professionnel » est **à valider**. Dans **Cli
    - **Le format** : *nom affiché au client* ; *identifiant* court sans espace (`25kg`), qui sert aux commandes (SKU du format = SKU produit + « - » + identifiant) ; *conditionnement* (sac, bouteille, carton…), qui sert au filtre « Format » de la boutique ; *poids d'un article* en kg, affiché sur la fiche produit.
    - **Réf. AfriGes** : tapez le nom ou le code du produit dans AfriGes et choisissez-le dans la liste proposée (nom, prix, stock). Ce lien permet à AfriGes de mettre à jour le prix et le stock du format, et de reconnaître l'article dans les commandes. Un format sans Réf. AfriGes garde les prix saisis ici et arrive « hors catalogue » dans AfriGes.
    - **Prix au Togo, pour un article** (FCFA) : *prix* ; *prix barré* = ancien prix affiché barré (promotion) ; *prix pro* = prix réservé aux comptes pro validés ; un champ par **type de prix** (ex. *Prix à crédit*), à laisser vide si le format n'est pas proposé à ce prix.
-   - **Vente à l'unité, au carton, en gros** : en boutique, le client choisit « À l'unité », « Au carton » ou « En gros » ; les prix affichés et ajoutés au panier suivent ce choix.
-     - *Vente à l'unité* : quantité minimum et maximum **en articles** par commande.
-     - *Vente au carton* (facultatif) : **prix d'un carton**, **nombre d'articles dans un carton**, et **nombre de cartons** minimum et maximum par commande. Prix vide = pas de vente au carton.
-     - *Vente en gros* (facultatif) : **prix de gros par article**, quantité minimum et maximum **en articles** (ex. minimum 50). Prix vide = pas de vente en gros.
-     Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites. Dans les commandes, le SKU d'une ligne carton ou gros se termine par « -CARTON » ou « -GROS ».
+   - **Vente à l'unité ou en gros** : en boutique, le client choisit « À l'unité » ou « En gros » ; les prix affichés et ajoutés au panier suivent ce choix. (La vente au carton a été retirée.)
+     - *Vente à l'unité* : « Le client peut commander de … à … pièces par commande » (vide : de 1 à 999).
+     - *Vente en gros* (facultatif) : plus le client achète de pièces, moins chaque pièce coûte. Chaque **palier de prix** se lit comme une phrase : « Palier 1 : **à partir de** 10 pièces achetées, **une pièce coûte** 1 200 FCFA ». « + Ajouter un palier de prix » en ajoute un (6 maximum) ; par exemple palier 2 : à partir de 50 pièces, 1 100 FCFA ; palier 3 : à partir de 100 pièces, 1 000 FCFA. Le prix doit baisser d'un palier à l'autre. Dessous : « En gros, le client peut commander au plus … pièces par commande » (vide : 999). Le cadre **« Ce que paiera le client »** se met à jour pendant la saisie (ex. « de 10 à 49 pièces : 1 200 FCFA la pièce ; de 50 à 99 pièces : 1 100 FCFA ; 100 pièces et plus : 1 000 FCFA »). Aucun palier rempli = pas de vente en gros. Plus besoin de créer un autre format pour un autre prix de gros.
+     - Si le Bénin ou le Ghana sont cochés, chaque palier a aussi un prix pour ces pays, avec leur drapeau (Bénin : vide = prix du Togo ; Ghana : un palier sans prix en cedis n'y est pas proposé).
+     Quantités vides = de 1 à 999. Le prix pro et les types de prix ne s'appliquent qu'à l'unité. Au panier, la quantité est ramenée dans les limites et le prix de gros suit le palier atteint. Dans les commandes, le SKU d'une ligne en gros se termine par « -GROS ».
    - **Prix au Bénin et au Ghana** : blocs affichés seulement si ces pays sont cochés dans *Pays de vente* (voir « Pays » plus bas).
-   Côté client : en mode Carton ou Gros, la fiche produit affiche « le carton de 12 » ou « prix de gros, par article » ; les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un produit sans prix dans le mode choisi affiche « Pas de vente au carton » (ou « en gros »).
+   Côté client : en mode Gros, la fiche produit affiche « prix de gros, par pièce » et la liste des paliers ; le palier atteint par la quantité choisie est mis en avant et le prix suit la quantité. Les remises (prix barrés) et la fourchette des prix à l'unité n'y apparaissent pas. Un format sans palier affiche « Ce format n'est pas vendu en gros ».
 3. **Photos** : JPG/PNG/WebP jusqu'à 8 Mo ; elles sont automatiquement redimensionnées et converties en WebP. La première est la photo principale. Renseignez le texte alternatif (accessibilité et référencement).
    **Vidéos** (bloc sous les photos) : présentation, démonstration, recette… Envoyez un fichier MP4 ou WebM (4 Mo maximum) ou collez un lien YouTube ou Vimeo, avec un titre facultatif ; 6 vidéos maximum. Elles s'affichent sur la fiche du produit, dans la boutique (rubrique « Vidéos », sous la description). « Retirer » enlève une vidéo de la fiche.
 4. **Publication** : « Visible sur le site », statut (Disponible, Sur commande, Temporairement indisponible, Sur devis), stock, badges, et **pays de vente** (Togo, Bénin, Ghana : au moins un).
@@ -113,21 +113,21 @@ Les montants se saisissent ensuite dans chaque produit (colonne du type dans *Fo
 | Mis à jour par AfriGes | Toujours saisi ici, par l'équipe du site |
 |---|---|
 | Prix à l'unité (colonne « Prix ») du Togo | Prix barré, prix pro, types de prix (crédit…) |
-| Stock du format (stock du dépôt central) ; le stock du produit est la somme de ses formats | Vente au carton et en gros : prix, articles par carton |
+| Stock du format (stock du dépôt central) ; le stock du produit est la somme de ses formats | Paliers de prix de gros |
 | Produit « temporairement indisponible » à stock 0, de nouveau disponible au retour du stock | Quantités min / max |
 | | Prix du Bénin et du Ghana |
 
-Une modification du prix à l'unité faite ici est donc remplacée le lendemain par celui d'AfriGes : changez-le dans AfriGes. Quand le prix à l'unité change, vérifiez que les prix au carton et en gros restent cohérents. Le prix barré ou le prix pro qui ne serait plus cohérent avec le nouveau prix est retiré automatiquement.
+Une modification du prix à l'unité faite ici est donc remplacée le lendemain par celui d'AfriGes : changez-le dans AfriGes. Quand le prix à l'unité change, vérifiez que les paliers de gros restent cohérents. Le prix barré ou le prix pro qui ne serait plus cohérent avec le nouveau prix est retiré automatiquement.
 
 ### Pays : Togo, Bénin, Ghana
 
 La boutique est filtrée par pays. Le visiteur voit le pays de sa connexion (Togo par défaut) et peut en changer avec le sélecteur de l'en-tête (**drapeau** du pays, à côté du compte) ; son choix est mémorisé. Il ne voit que les produits vendus dans ce pays, à leurs prix et dans leur monnaie, et commande avec la livraison et les moyens de paiement du pays. Un produit non vendu dans son pays le renvoie à la boutique avec la liste des pays où il est disponible. Chaque pays a son propre panier.
 
 - **Pays de vente** (carte Publication de la fiche produit) : cochez les pays. Les produits existants sont vendus au Togo uniquement tant que rien d'autre n'est coché.
-- **Prix** : le bloc « Prix au Togo » de chaque format donne les prix du **Togo**. Cocher Bénin ou Ghana fait apparaître, dans chaque format, un bloc pour ce pays : prix d'un article, prix barré, prix d'un carton, prix de gros par article.
+- **Prix** : le bloc « Prix au Togo » de chaque format donne les prix du **Togo**. Cocher Bénin ou Ghana fait apparaître, dans chaque format, un bloc pour ce pays (prix d'un article, prix barré) et une colonne par pays dans les paliers de gros.
   - *Bénin* (FCFA) : facultatif ; sans prix saisi, ce sont ceux du Togo.
   - *Ghana* (**cedis**, ex. `25,50`) : obligatoire ; un format sans prix au Ghana n'y est pas vendu. Au moins un format doit avoir un prix.
-  - Quantités min / max et articles par carton : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
+  - Quantités min / max et paliers (nombre de pièces) : ceux du Togo. Prix pro et types de prix (crédit…) : Togo, et Bénin sans prix propre.
 - **Commandes** : chaque commande garde son pays et sa monnaie (drapeau du pays dans la liste, montants en FCFA ou en GH₵). Seules les commandes du Togo sont transmises à AfriGes (voir 2).
 - **Codes promo** : chaque code a sa monnaie et ses pays (voir 6. Promotions).
 - **Textes, articles et campagnes** : communs à tous les pays.

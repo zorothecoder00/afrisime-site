@@ -1,7 +1,7 @@
 // Lecture et validation du formulaire produit du back-office.
 import type { ProductFeature, ProductVariant, products } from '../db/schema';
 import { bool, int, isSlug, optionalStr, rows, slugify, str } from './admin';
-import { MAX_QTY } from './sale-modes';
+import { MAX_QTY, type SaleOption } from './sale-modes';
 import { COUNTRIES, COUNTRY_CODES, currencyOf, isCountry, type CountryCode } from './countries';
 import { parseAmount } from './format';
 
@@ -17,32 +17,60 @@ function positiveInt(value: string | undefined) {
   return Number.isInteger(n) && n > 0 ? n : NaN;
 }
 
-/** Lit les colonnes Unité / Carton / Gros d'un format ; renvoie un message d'erreur éventuel. */
-function parseSale(r: Record<string, string>, variant: ProductVariant): string | undefined {
+/** Nombre de paliers de prix de gros par format dans le formulaire. */
+export const MAX_GROS_TIERS = 6;
+
+/**
+ * Lit la vente à l'unité (quantités min / max) et la vente en gros d'un format : paliers « dès N
+ * pièces, P par pièce » (champs gros_min_k, gros_price_k, et gros_bj_k / gros_gh_k pour le Bénin et
+ * le Ghana), quantité maximale gros_max. Renvoie un message d'erreur éventuel.
+ */
+function parseSale(r: Record<string, string>, variant: ProductVariant, countries: CountryCode[]): string | undefined {
   const sale: NonNullable<ProductVariant['sale']> = {};
-  const labels = { unite: 'unité', carton: 'carton', gros: 'gros' } as const;
-  for (const mode of ['unite', 'carton', 'gros'] as const) {
-    const price = mode === 'unite' ? undefined : positiveInt(r[`${mode}_price`]);
-    const units = mode === 'carton' ? positiveInt(r.carton_units) : undefined;
-    const min = positiveInt(r[`${mode}_min`]);
-    const max = positiveInt(r[`${mode}_max`]);
-    if ([price, units, min, max].some((n) => Number.isNaN(n))) return `les valeurs ${labels[mode]} doivent être des nombres entiers positifs.`;
-    if (min !== undefined && max !== undefined && min > max) return `${labels[mode]} : la quantité minimale dépasse la maximale.`;
-    if (max !== undefined && max > MAX_QTY) return `${labels[mode]} : quantité maximale limitée à ${MAX_QTY}.`;
-    if (mode !== 'unite' && price === undefined) {
-      if (units !== undefined || min !== undefined || max !== undefined) return `indiquez le prix ${mode === 'carton' ? 'du carton' : 'de gros'}, ou videz ses quantités.`;
-      continue;
+  // Unité
+  const uMin = positiveInt(r.unite_min);
+  const uMax = positiveInt(r.unite_max);
+  if ([uMin, uMax].some((n) => Number.isNaN(n))) return 'les quantités à l’unité doivent être des nombres entiers positifs.';
+  if (uMin !== undefined && uMax !== undefined && uMin > uMax) return 'à l’unité, la quantité minimale dépasse la maximale.';
+  if (uMax !== undefined && uMax > MAX_QTY) return `à l’unité, quantité maximale limitée à ${MAX_QTY}.`;
+  if (uMin !== undefined || uMax !== undefined) sale.unite = Object.fromEntries(Object.entries({ min: uMin, max: uMax }).filter(([, v]) => v !== undefined));
+
+  // Gros : paliers
+  const tiers: NonNullable<SaleOption['tiers']> = [];
+  for (let k = 1; k <= MAX_GROS_TIERS; k++) {
+    const min = positiveInt(r[`gros_min_${k}`]);
+    const price = positiveInt(r[`gros_price_${k}`]);
+    const bj = countries.includes('BJ') ? parseAmount(r[`gros_bj_${k}`], currencyOf('BJ')) : undefined;
+    const gh = countries.includes('GH') ? parseAmount(r[`gros_gh_${k}`], currencyOf('GH')) : undefined;
+    if (min === undefined && price === undefined && bj === undefined && gh === undefined) continue;
+    if ([min, price, bj, gh].some((n) => Number.isNaN(n))) return `gros, palier ${k} : nombres invalides.`;
+    if (min === undefined || price === undefined) return `gros, palier ${k} : indiquez le nombre de pièces et le prix par pièce au Togo.`;
+    if ((bj !== undefined && !(bj > 0)) || (gh !== undefined && !(gh > 0))) return `gros, palier ${k} : les prix doivent être positifs.`;
+    const byCountry = Object.fromEntries(Object.entries({ BJ: bj, GH: gh }).filter(([, v]) => v !== undefined)) as Partial<Record<'BJ' | 'GH', number>>;
+    tiers.push({ min, price, ...(Object.keys(byCountry).length ? { byCountry } : {}) });
+  }
+  const gMax = positiveInt(r.gros_max);
+  if (Number.isNaN(gMax)) return 'gros : la quantité maximale doit être un nombre entier positif.';
+  if (tiers.length) {
+    tiers.sort((a, b) => a.min - b.min);
+    for (let i = 1; i < tiers.length; i++) {
+      if (tiers[i].min === tiers[i - 1].min) return `gros : deux paliers commencent à ${tiers[i].min} pièces.`;
+      if (!(tiers[i].price < tiers[i - 1].price)) return `gros : le prix par pièce doit baisser quand la quantité augmente (palier dès ${tiers[i].min} pièces).`;
     }
-    const option = Object.fromEntries(Object.entries({ price, units, min, max }).filter(([, v]) => v !== undefined));
-    if (Object.keys(option).length) sale[mode] = option;
+    if (gMax !== undefined && gMax < tiers[0].min) return 'gros : la quantité maximale est inférieure au premier palier.';
+    if (gMax !== undefined && gMax > MAX_QTY) return `gros : quantité maximale limitée à ${MAX_QTY}.`;
+    sale.gros = { tiers, ...(gMax !== undefined ? { max: gMax } : {}) };
+  } else if (gMax !== undefined) {
+    return 'gros : ajoutez au moins un palier (nombre de pièces et prix), ou videz la quantité maximale.';
   }
   if (Object.keys(sale).length) variant.sale = sale;
 }
 
 /**
- * Prix d'un format au Bénin et au Ghana (colonnes « bj_* », « gh_* » : prix, prix barré, carton, gros),
- * dans la monnaie du pays. Bénin : facultatif (prix du Togo à défaut). Ghana : sans prix, le format
- * n'y est pas vendu. Renvoie un message d'erreur éventuel.
+ * Prix d'un format au Bénin et au Ghana (champs « bj_* », « gh_* » : prix, prix barré), dans la
+ * monnaie du pays. Bénin : facultatif (prix du Togo à défaut). Ghana : sans prix, le format n'y est
+ * pas vendu. Les prix de gros de ces pays sont saisis dans chaque palier (parseSale).
+ * Renvoie un message d'erreur éventuel.
  */
 function parseCountryPrices(r: Record<string, string>, variant: ProductVariant, countries: CountryCode[]): string | undefined {
   const byCountry: NonNullable<ProductVariant['byCountry']> = {};
@@ -50,18 +78,17 @@ function parseCountryPrices(r: Record<string, string>, variant: ProductVariant, 
     if (!countries.includes(country)) continue;
     const key = country.toLowerCase();
     const currency = currencyOf(country);
-    const [price, compareAtPrice, cartonPrice, grosPrice] = ['price', 'compare', 'carton', 'gros'].map((f) => parseAmount(r[`${key}_${f}`], currency));
+    const [price, compareAtPrice] = ['price', 'compare'].map((f) => parseAmount(r[`${key}_${f}`], currency));
     const name = COUNTRIES[country].name;
-    if ([price, compareAtPrice, cartonPrice, grosPrice].some((n) => Number.isNaN(n))) return `${name} : montants invalides.`;
+    if ([price, compareAtPrice].some((n) => Number.isNaN(n))) return `${name} : montants invalides.`;
     if (price === undefined) {
-      if (compareAtPrice !== undefined || cartonPrice !== undefined || grosPrice !== undefined) return `${name} : indiquez d'abord le prix à l'unité.`;
+      if (compareAtPrice !== undefined) return `${name} : indiquez d'abord le prix d'un article.`;
+      if (variant.sale?.gros?.tiers?.some((t) => t.byCountry?.[country])) return `${name} : indiquez le prix d'un article pour y vendre aussi en gros.`;
       continue;
     }
     if (!(price > 0)) return `${name} : le prix doit être positif.`;
     if (compareAtPrice !== undefined && !(compareAtPrice > price)) return `${name} : le prix barré doit être supérieur au prix.`;
-    if (cartonPrice !== undefined && !variant.sale?.carton?.price) return `${name} : prix carton sans vente au carton au Togo (renseignez d'abord la colonne Carton).`;
-    if (grosPrice !== undefined && !variant.sale?.gros?.price) return `${name} : prix de gros sans vente en gros au Togo (renseignez d'abord la colonne Gros).`;
-    byCountry[country] = Object.fromEntries(Object.entries({ price, compareAtPrice, cartonPrice, grosPrice }).filter(([, v]) => v !== undefined)) as { price: number };
+    byCountry[country] = Object.fromEntries(Object.entries({ price, compareAtPrice }).filter(([, v]) => v !== undefined)) as { price: number };
   }
   if (Object.keys(byCountry).length) variant.byCountry = byCountry;
 }
@@ -100,8 +127,8 @@ export function parseProductForm(form: FormData) {
       .map(([key, value]) => [key.slice(3), Math.round(Number(value))] as const);
     if (prices.some(([, value]) => !(value > 0))) errors.variants = `Format « ${r.label} » : les prix par type doivent être des montants positifs.`;
     if (prices.length) variant.prices = Object.fromEntries(prices);
-    // Vente à l'unité, au carton et en gros (colonnes « unite_* », « carton_* », « gros_* »).
-    const saleError = parseSale(r, variant);
+    // Vente à l'unité (« unite_* ») et en gros par paliers (« gros_* »).
+    const saleError = parseSale(r, variant, countries);
     if (saleError) errors.variants = `Format « ${r.label || i + 1} » : ${saleError}`;
     const countryError = parseCountryPrices(r, variant, countries);
     if (countryError) errors.variants = `Format « ${r.label || i + 1} » : ${countryError}`;

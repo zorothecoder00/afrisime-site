@@ -4,6 +4,7 @@
 // Le catalogue et les contenus sont administrés dans le back-office (CMS) ; l'ERP peut
 // mettre à jour prix, statuts et stock par SKU (src/pages/api/erp/catalog.ts).
 import { sql } from 'drizzle-orm';
+import type { SaleOption } from '../lib/sale-modes';
 import {
   bigint,
   boolean,
@@ -342,14 +343,18 @@ export type ProductVariant = {
   proPrice?: number;
   /** Prix par type de prix (Catalogue › Types de prix), ex. { prix_a_credit: 27500 }. */
   prices?: Record<string, number>;
-  /** Vente au carton et en gros, quantités min/max par mode (voir src/lib/sale-modes.ts). */
-  sale?: Partial<Record<'unite' | 'carton' | 'gros', { price?: number; units?: number; min?: number; max?: number }>>;
+  /**
+   * Vente à l'unité (quantités min / max) et en gros (paliers de prix par quantité, prix du Bénin et
+   * du Ghana par palier) : voir src/lib/sale-modes.ts. Une ancienne clé « carton » est ignorée.
+   */
+  sale?: Partial<Record<'unite' | 'gros', SaleOption>>;
   /**
    * Prix dans les autres pays (les champs ci-dessus sont ceux du Togo). Bénin : facultatif, en FCFA
    * (à défaut, prix du Togo). Ghana : obligatoire pour y vendre le format, en pesewas.
-   * Quantités min / max et articles par carton : ceux du Togo.
+   * Quantités min / max : celles du Togo. Prix de gros : dans chaque palier (sale.gros.tiers) ;
+   * grosPrice est l'ancien prix de gros unique, encore lu tant que la fiche n'a pas été réenregistrée.
    */
-  byCountry?: Partial<Record<'BJ' | 'GH', { price: number; compareAtPrice?: number; cartonPrice?: number; grosPrice?: number }>>;
+  byCountry?: Partial<Record<'BJ' | 'GH', { price: number; compareAtPrice?: number; grosPrice?: number }>>;
   unit: string;
   weightKg: number;
   /** Référence du produit dans AfriGes (codeProduit « PRD-000001 » ou référence interne) : prix et stock synchronisés. */

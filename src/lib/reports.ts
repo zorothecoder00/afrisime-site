@@ -4,7 +4,7 @@ import { and, count, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { carts, leadEvents, leads, orderLines, orders, searchLog, user } from '../db/schema';
 import { getCatalog, productForCountry } from './catalog';
 import { COUNTRY_CODES, currencyOf, type Currency } from './countries';
-import { offerFor, parseCartVariantId } from './sale-modes';
+import { offerFor, parseCartVariantId, tierPrice } from './sale-modes';
 import { db } from './db';
 
 export const ABANDONED_AFTER_HOURS = 24;
@@ -119,7 +119,8 @@ export async function abandonedCarts(limit = 50, countries: string[] = [...COUNT
         const product = byId.get(i.productId);
         const local = product && productForCountry(product, country);
         const variant = ref && local?.data.variants.find((v) => v.id === ref.variantId);
-        return sum + ((variant && ref && offerFor(variant, ref.mode)?.price) || 0) * i.quantity;
+        const offer = variant && ref ? offerFor(variant, ref.mode) : undefined;
+        return sum + (offer ? tierPrice(offer, i.quantity) : 0) * i.quantity;
       }, 0);
       return [{ ...r, items, country, currency: currencyOf(country), value, count: items.reduce((n, i) => n + i.quantity, 0) }];
     }),
