@@ -85,7 +85,7 @@ const types = await listPriceTypes();
                 {Object.entries(PRICE_AUDIENCES).map(([value, label]) => <option value={value} selected={value === t.audience}>{label}</option>)}
               </select>
             </label>
-            <label class="block"><span class="label">Ordre</span><input name="position" value={t.position} inputmode="numeric" class="input !py-2" /></label>
+            <label class="block"><span class="label">Ordre d'affichage</span><input name="position" value={t.position} inputmode="numeric" class="input !py-2" /><span class="hint block">1 = en premier. Rang de ce prix dans les listes : fiche produit, choix à la commande, champs de la fiche produit du back-office.</span></label>
             <label class="block sm:col-span-4">
               <span class="label">Conditions affichées au client</span>
               <textarea name="description" rows="2" maxlength="400" class="input">{t.description}</textarea>
@@ -109,7 +109,7 @@ const types = await listPriceTypes();
       <span class="label">Visible par</span>
       <select name="audience" class="input !py-2">{Object.entries(PRICE_AUDIENCES).map(([value, label]) => <option value={value}>{label}</option>)}</select>
     </label>
-    <label class="block"><span class="label">Ordre</span><input name="position" value={types.length + 1} inputmode="numeric" class="input !py-2" /></label>
+    <label class="block"><span class="label">Ordre d'affichage</span><input name="position" value={types.length + 1} inputmode="numeric" class="input !py-2" /><span class="hint block">1 = en premier. Rang de ce prix dans les listes : fiche produit, choix à la commande, champs de la fiche produit du back-office.</span></label>
     <label class="block sm:col-span-4">
       <span class="label">Conditions affichées au client</span>
       <textarea name="description" rows="2" maxlength="400" class="input" placeholder="Ex. : Paiement en 3 mensualités après étude de votre dossier. Un conseiller vous contacte sous 24 h."></textarea>

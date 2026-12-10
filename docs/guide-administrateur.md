@@ -104,7 +104,7 @@ Les modifications sont visibles sur le site **en moins d'une minute** (photos co
 - **Visible par** : tout le monde, les clients connectés ou les comptes pro validés ;
 - **Conditions affichées au client** : texte court sur la fiche produit et à la commande (ex. « 3 mensualités après étude du dossier ») ;
 - **Commande à valider par l'équipe** : le client ne paie pas en ligne ; la commande arrive **À valider** (voir 2). À cocher pour le crédit ;
-- **Actif**, **ordre**.
+- **Actif** (décoché : le type n'est plus proposé, ses prix sont gardés) et **ordre d'affichage** : 1 = en premier. Il range les types de prix entre eux sur la fiche produit, dans le choix proposé à la commande et dans les champs de prix de la fiche produit du back-office.
 
 Les montants se saisissent ensuite dans chaque produit (colonne du type dans *Formats et prix*). Sur la fiche produit, le client voit les prix des types qui lui sont ouverts. À la commande, il choisit le type de prix si **tous** les articles de son panier ont ce prix ; le total est recalculé par le serveur. Le type choisi figure sur la commande, dans les e-mails et dans l'export CSV. Supprimer un type retire ses prix du site (les commandes passées gardent son nom).
 
