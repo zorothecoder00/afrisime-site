@@ -1,0 +1,178 @@
+---
+// Catalogue › Correspondance AfriGes : relier en lot les formats sans « Réf. AfriGes » au produit
+// AfriGes au nom le plus proche. Pour chaque ligne cochée : Réf. AfriGes, prix à l'unité et stock
+// d'AfriGes ; « Format à préciser » prend le nom du produit AfriGes. Statut et visibilité ne changent pas.
+import { asc, eq, inArray } from 'drizzle-orm';
+import AdminLayout from '../../../components/AdminLayout.astro';
+import CatalogTabs from '../../../components/admin/CatalogTabs.astro';
+import Pagination from '../../../components/admin/Pagination.astro';
+import { categories, products } from '../../../db/schema';
+import { deny, rows } from '../../../lib/admin';
+import { AFRICA_REGIONS, AFRICAN_COUNTRIES, africanCountryName } from '../../../lib/africa';
+import { afrigesProducts, AUTO_CHECK, bestMatches, words, type AfrigesProduct } from '../../../lib/afriges-match';
+import { audit } from '../../../lib/audit';
+import { invalidateCatalog } from '../../../lib/catalog';
+import { db } from '../../../lib/db';
+import { formatPrice } from '../../../lib/format';
+import { cardTint } from '../../../lib/tints';
+
+const me = Astro.locals.user!;
+const denied = deny(me, { catalog: ['update'] });
+if (denied) return denied;
+
+const PLACEHOLDER = 'Format à préciser';
+const PAGE_SIZE = 50;
+const pays = Astro.url.searchParams.get('pays') ?? 'TG';
+const categorie = Astro.url.searchParams.get('categorie') ?? '';
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+
+let afriges: AfrigesProduct[] | null = null;
+let afrigesError = '';
+try {
+  afriges = await afrigesProducts();
+  if (!afriges) afrigesError = 'AfriGes n’est pas configuré (ERP_API_URL, ERP_API_TOKEN).';
+} catch (err) {
+  afrigesError = `AfriGes est injoignable pour le moment (${(err as Error).message}).`;
+}
+const byRef = new Map((afriges ?? []).map((p) => [p.ref, p]));
+
+let linked = 0;
+let formError = '';
+if (Astro.request.method === 'POST' && afriges) {
+  const form = await Astro.request.formData();
+  // Lignes cochées : produit, format, référence AfriGes choisie.
+  const chosen = rows(form, 'm').filter((r) => r.apply === 'on' && r.ref && byRef.has(r.ref) && r.product && r.variant);
+  const ids = [...new Set(chosen.map((r) => r.product))];
+  const targets = ids.length ? await db.select({ id: products.id, variants: products.variants }).from(products).where(inArray(products.id, ids)) : [];
+  for (const row of targets) {
+    const variants = row.variants.map((v) => ({ ...v }));
+    for (const r of chosen.filter((c) => c.product === row.id)) {
+      const v = variants.find((x) => x.id === r.variant);
+      const a = byRef.get(r.ref)!;
+      if (!v || v.erpRef) continue;
+      v.erpRef = a.ref;
+      if (a.prix > 0) v.price = a.prix;
+      if (a.stock !== null) v.stock = a.stock;
+      if (v.label === PLACEHOLDER) v.label = a.nom.slice(0, 80);
+      if (v.compareAtPrice !== undefined && v.compareAtPrice <= v.price) delete v.compareAtPrice;
+      if (v.proPrice !== undefined && v.proPrice >= v.price) delete v.proPrice;
+      linked++;
+    }
+    const stocks = variants.filter((v) => v.stock !== undefined).map((v) => v.stock!);
+    await db
+      .update(products)
+      .set({ variants, ...(stocks.length ? { stock: stocks.reduce((x, y) => x + y, 0) } : {}) })
+      .where(eq(products.id, row.id));
+  }
+  if (linked) {
+    invalidateCatalog();
+    await audit({ actorId: me.id, action: 'correspondance-afriges', details: { formats: linked }, ipAddress: Astro.clientAddress });
+  } else formError = 'Aucune ligne cochée avec un produit AfriGes.';
+}
+
+// Formats sans Réf. AfriGes, dans le pays (et la catégorie) choisis.
+const [all, cats] = await Promise.all([
+  db.select({ id: products.id, name: products.name, categoryId: products.categoryId, variants: products.variants, countries: products.countries, published: products.published }).from(products).orderBy(asc(products.name)),
+  db.select({ id: categories.id, name: categories.name }).from(categories).orderBy(asc(categories.position), asc(categories.name)),
+]);
+const catName = new Map(cats.map((c) => [c.id, c.name]));
+const pending = all
+  .filter((p) => (!pays || (p.countries ?? []).includes(pays)) && (!categorie || p.categoryId === categorie))
+  .flatMap((p) => p.variants.filter((v) => !v.erpRef).map((v) => ({ p, v })));
+const pageRows = pending.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+const indexed = (afriges ?? []).map((product) => ({ product, words: words(product.nom) }));
+const lines = pageRows.map(({ p, v }) => {
+  const name = v.label && v.label !== PLACEHOLDER ? `${p.name} ${v.label}` : p.name;
+  return { p, v, candidates: afriges ? bestMatches(name, indexed) : [] };
+});
+const pct = (n: number) => `${Math.round(n * 100)} %`;
+---
+
+<AdminLayout title="Correspondance AfriGes">
+  <CatalogTabs />
+  <p class="max-w-3xl text-sm text-muted">
+    Pour chaque format qui n'a pas encore de <strong>Réf. AfriGes</strong>, la page propose les produits d'AfriGes dont le nom est le plus proche, du plus ressemblant au
+    moins ressemblant. Vérifiez la proposition, changez-la si besoin, puis cochez <strong>Relier</strong> (les ressemblances fortes sont cochées d'office). Une fois reliés,
+    les formats prennent le <strong>prix à l'unité</strong> et le <strong>stock</strong> d'AfriGes, puis les suivent chaque heure ; « Format à préciser » prend le nom du
+    produit AfriGes. Le statut et la visibilité ne changent pas : passez ensuite les produits en « Disponible » et cochez « Visible sur le site ».
+  </p>
+
+  {linked > 0 && <p class="alert alert-success mt-4">{linked} format{linked > 1 ? 's' : ''} relié{linked > 1 ? 's' : ''} à AfriGes.</p>}
+  {formError && <p class="field-error mt-4">{formError}</p>}
+  {afrigesError && <p class="field-error mt-4">{afrigesError}</p>}
+
+  <form method="get" class="mt-4 flex flex-wrap items-end gap-2">
+    <label class="block">
+      <span class="label">Pays</span>
+      <select name="pays" class="input !py-2">
+        <option value="">Tous</option>
+        {AFRICA_REGIONS.map((region) => (
+          <optgroup label={region}>{AFRICAN_COUNTRIES.filter((c) => c.region === region).map((c) => <option value={c.code} selected={c.code === pays}>{c.name}</option>)}</optgroup>
+        ))}
+      </select>
+    </label>
+    <label class="block">
+      <span class="label">Catégorie</span>
+      <select name="categorie" class="input !py-2">
+        <option value="">Toutes</option>
+        {cats.map((c) => <option value={c.id} selected={c.id === categorie}>{c.name}</option>)}
+      </select>
+    </label>
+    <button class="btn btn-secondary btn-sm">Filtrer</button>
+  </form>
+
+  <p class="mt-4 text-sm text-muted">
+    {pending.length} format{pending.length > 1 ? 's' : ''} sans Réf. AfriGes{pays && ` (${africanCountryName(pays)})`} · {afriges?.length ?? 0} produits dans AfriGes
+  </p>
+
+  {
+    afriges && lines.length > 0 && (
+      <form method="post" class="mt-2">
+        <div class:list={['card overflow-x-auto', cardTint(0)]}>
+          <table class="w-full min-w-[900px] text-left text-sm">
+            <thead class="border-b border-line bg-canvas text-muted">
+              <tr>
+                <th class="px-3 py-2 font-semibold">Relier</th>
+                <th class="px-3 py-2 font-semibold">Produit du site</th>
+                <th class="px-3 py-2 font-semibold">Produit AfriGes proposé</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              {lines.map(({ p, v, candidates }, i) => (
+                <tr class="align-top">
+                  <td class="px-3 py-2">
+                    <input type="hidden" name={`m[${i}][product]`} value={p.id} />
+                    <input type="hidden" name={`m[${i}][variant]`} value={v.id} />
+                    <input type="checkbox" name={`m[${i}][apply]`} checked={!!candidates[0] && candidates[0].score >= AUTO_CHECK} class="size-4 accent-brand-700" aria-label={`Relier ${p.name}`} />
+                  </td>
+                  <td class="px-3 py-2">
+                    <a href={`/admin/catalogue/produits/${p.id}`} target="_blank" class="font-semibold text-brand-800 underline">{p.name}</a>
+                    <span class="block text-xs text-muted">
+                      {v.label} · {catName.get(p.categoryId) ?? p.categoryId} · {(p.countries ?? []).length} pays{!p.published && ' · masqué'}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2">
+                    {candidates.length ? (
+                      <select name={`m[${i}][ref]`} class="input !py-1.5 !text-sm">
+                        {candidates.map((c) => (
+                          <option value={c.ref}>
+                            {c.nom} · {c.ref} · {c.prix > 0 ? formatPrice(c.prix) : 'sans prix'}{c.stock !== null ? ` · stock ${c.stock}` : ''} · ressemblance {pct(c.score)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span class="text-muted">Aucun produit AfriGes proche : à créer dans AfriGes, ou à relier à la main dans la fiche (champ Réf. AfriGes).</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Relier les lignes cochées</button>
+      </form>
+    )
+  }
+  {afriges && lines.length === 0 && <p class:list={['card mt-4 p-8 text-center text-muted', cardTint(1)]}>Tous les formats de cette sélection ont déjà une Réf. AfriGes.</p>}
+  <Pagination total={pending.length} page={page} pageSize={PAGE_SIZE} />
+</AdminLayout>

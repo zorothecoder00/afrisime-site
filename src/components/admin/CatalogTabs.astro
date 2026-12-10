@@ -8,7 +8,12 @@ const items = [
   { label: 'Produits', href: '/admin/catalogue' },
   { label: 'Catégories', href: '/admin/catalogue/categories' },
   { label: 'Marques', href: '/admin/catalogue/marques' },
-  ...(can(role, { catalog: ['update'] }) ? [{ label: 'Types de prix', href: '/admin/catalogue/types-de-prix' }] : []),
+  ...(can(role, { catalog: ['update'] })
+    ? [
+        { label: 'Types de prix', href: '/admin/catalogue/types-de-prix' },
+        { label: 'Correspondance AfriGes', href: '/admin/catalogue/correspondance-afriges' },
+      ]
+    : []),
 ];
 ---
 
