@@ -4,7 +4,7 @@
 import { ERP_API_TOKEN, ERP_API_URL } from 'astro:env/server';
 import { cached } from './cache';
 
-export type AfrigesProduct = { ref: string; nom: string; unite: string | null; prix: number; stock: number | null };
+export type AfrigesProduct = { ref: string; nom: string; unite: string | null; prix: number; stock: number | null; statut?: string };
 export type MatchCandidate = AfrigesProduct & { score: number };
 
 const STOP = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'au', 'aux', 'a', 'pour', 'avec', 'sans', 'un', 'une', 'sur', 'ou', 'd', 'l']);

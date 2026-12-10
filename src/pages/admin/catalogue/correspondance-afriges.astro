@@ -51,7 +51,8 @@ if (Astro.request.method === 'POST' && afriges) {
       const a = byRef.get(r.ref)!;
       if (!v || v.erpRef) continue;
       v.erpRef = a.ref;
-      if (a.prix > 0) v.price = a.prix;
+      // Prix repris seulement d'un produit « Actif » dans AfriGes (« En attente » : prix pas encore validé).
+      if (a.prix > 0 && (a.statut ?? 'ACTIF') === 'ACTIF') v.price = a.prix;
       if (a.stock !== null) v.stock = a.stock;
       if (v.label === PLACEHOLDER) v.label = a.nom.slice(0, 80);
       if (v.compareAtPrice !== undefined && v.compareAtPrice <= v.price) delete v.compareAtPrice;
@@ -156,7 +157,7 @@ const pct = (n: number) => `${Math.round(n * 100)} %`;
                       <select name={`m[${i}][ref]`} class="input !py-1.5 !text-sm">
                         {candidates.map((c) => (
                           <option value={c.ref}>
-                            {c.nom} · {c.ref} · {c.prix > 0 ? formatPrice(c.prix) : 'sans prix'}{c.stock !== null ? ` · stock ${c.stock}` : ''} · ressemblance {pct(c.score)}
+                            {c.nom} · {c.ref} · {c.prix > 0 ? formatPrice(c.prix) : 'sans prix'}{c.statut && c.statut !== 'ACTIF' ? ' (en attente dans AfriGes)' : ''}{c.stock !== null ? ` · stock ${c.stock}` : ''} · ressemblance {pct(c.score)}
                           </option>
                         ))}
                       </select>
