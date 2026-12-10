@@ -176,6 +176,20 @@ Le catalogue AfriSime couvre les **54 pays d'Afrique** (produits locaux, spécia
 
 Sans proposition (« Aucun produit AfriGes proche ») : le produit n'existe pas dans AfriGes, ou sous un nom très différent. Créez-le dans AfriGes, ou reliez-le à la main dans la fiche produit (champ Réf. AfriGes : tapez quelques lettres du nom pour voir les produits AfriGes, avec leur code, leur prix et leur stock).
 
+### Produits du catalogue créés dans AfriGes (Togo)
+
+Les **294 produits du catalogue vendus au Togo** ont aussi été créés dans **AfriGes** (codes `PRD-000026` à `PRD-000319`), avec le **même nom** que sur le site, une unité de vente et un **prix indicatif** (estimation des prix courants à Lomé). Ils y sont au statut **« En attente »** : ils ne sont pas vendables en caisse et leur prix n'est pas envoyé au site. Le fichier de relecture est `Documents\Catalogue_AfriGes_Togo_import.xlsx` (colonnes « Prix pour » et « Fiabilité du prix » ; les produits frais ont un prix très variable).
+
+Pour mettre un de ces produits en vente, dans cet ordre :
+
+1. **Dans AfriGes** : vérifiez le prix et l'unité, corrigez-les si besoin, puis passez le produit **« Actif »**.
+2. **Sur le site, Catalogue › Correspondance AfriGes** (pays Togo) : les noms étant identiques, ces produits sortent à **100 %** et sont cochés d'office ; cliquez **Relier les lignes cochées**. Le format prend la Réf. AfriGes, puis le prix et le stock d'AfriGes (aussitôt pour un produit « Actif », sinon à la synchro qui suit sa validation).
+3. **Dans la fiche du produit sur le site** : statut « Disponible », pays de vente, puis « Visible sur le site ».
+
+Respectez l'ordre 1 puis 2 : tant qu'un produit est « En attente » dans AfriGes, la synchro envoie au site un stock de 0 ; relié et « Disponible », il passerait « Temporairement indisponible ».
+
+Les autres pays du catalogue ne sont pas dans AfriGes, qui ne gère que le Togo : leurs prix se saisissent sur le site.
+
 ## 6. Promotions
 
 - **Codes promo** : pourcentage ou montant, remise maximum, achat minimum, dates, nombre d'utilisations. Le code est vérifié par le serveur au panier et à la commande.
