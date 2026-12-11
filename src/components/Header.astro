@@ -6,6 +6,8 @@ import { activeCampaigns } from '../lib/promotions';
 import { contactLinks, getSettings } from '../lib/settings';
 import { getPageTexts } from '../lib/page-texts';
 import { COUNTRIES, COUNTRY_REGIONS, countriesOfRegion } from '../lib/countries';
+import { CURRENCIES } from '../lib/currencies';
+import { LANGUAGES } from '../lib/languages';
 
 const { navigation: NAV, contact } = await getSettings();
 // Libellés des boutons pro : Textes du site › En-tête et pied de page.
@@ -44,7 +46,7 @@ const isActive = (href: string) => {
 </div>
 
 <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" data-header>
-  <div class="container-page flex items-center gap-3 py-3 lg:gap-4">
+  <div class="container-page flex items-center gap-2 py-3 sm:gap-3 lg:gap-4">
     <button
       type="button"
       class="btn-ghost btn btn-sm -ml-2 lg:hidden"
@@ -56,7 +58,7 @@ const isActive = (href: string) => {
     </button>
 
     <a href="/" class="shrink-0" aria-label="AfriSime, retour à l'accueil">
-      <Logo class="lg:[&_img]:h-9 xl:[&_img]:h-11" />
+      <Logo class="max-[399px]:[&_img]:h-7 lg:[&_img]:h-9 xl:[&_img]:h-11" />
     </a>
 
     <!-- Navigation desktop (dans la barre d'en-tête) -->
@@ -97,35 +99,56 @@ const isActive = (href: string) => {
     <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">
       <!-- Masqué sur ordinateur : l'onglet Solutions B2B mène déjà à cette page. -->
       <a href="/b2b" class="btn btn-accent btn-sm hidden sm:inline-flex lg:hidden">{t.headerPro}</a>
-      <!-- Pays de la boutique : libellé rempli par le script (les pages en cache sont identiques pour tous).
-           Absent du back-office, qui n'est pas filtré par ce choix. -->
+      <!-- Langue et pays de la boutique : un bouton (drapeau, pays, langue) ouvre un panneau avec la
+           langue du site (traduction automatique, scripts/translate.ts) et la liste des pays, avec recherche.
+           Libellés remplis par le script (les pages en cache sont identiques pour tous).
+           Absent du back-office, qui n'est ni traduit ni filtré par ce choix. -->
       {!Astro.url.pathname.startsWith('/admin') && (
       <details class="relative" data-country-switch>
-        <summary class="btn btn-ghost btn-sm cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden" aria-label="Choisir le pays de la boutique">
+        <summary class="btn btn-ghost btn-sm cursor-pointer list-none gap-1 !px-1.5 sm:gap-1.5 sm:!px-3 [&::-webkit-details-marker]:hidden" aria-label="Choisir la langue et le pays">
           <span class="inline-flex" data-country-flag aria-hidden="true"><Flag country="TG" class="h-4 w-6" /></span>
-          <span class="hidden text-sm font-semibold 2xl:inline" data-country-name>{COUNTRIES.TG.name}</span>
-          <span class="hidden 2xl:inline"><Icon name="down" size={14} /></span>
+          <span class="hidden max-w-32 truncate text-sm font-semibold md:inline" data-country-name>{COUNTRIES.TG.name}</span>
+          <span class="notranslate rounded bg-canvas px-1 text-[11px] font-extrabold uppercase text-muted" translate="no" data-lang-code>FR</span>
+          <span class="hidden sm:inline"><Icon name="down" size={14} /></span>
         </summary>
-        <div class="absolute right-0 z-50 mt-2 max-h-[70vh] w-64 overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-1 shadow-lg">
-          {
-            COUNTRY_REGIONS.map((region) => (
-              <ul aria-label={region}>
-                <li class="sticky top-0 bg-white px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">{region}</li>
-                {countriesOfRegion(region).map((c) => (
-                  <li>
-                    <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
-                      <span class="inline-flex" aria-hidden="true"><Flag country={c} class="h-4 w-6" /></span>
-                      {COUNTRIES[c].name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ))
-          }
+        <div class="absolute right-0 z-50 mt-2 flex max-h-[75vh] w-[min(20rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-line bg-white shadow-lg">
+          <div class="space-y-3 border-b border-line p-3">
+            <label class="block">
+              <span class="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted"><Icon name="globe" size={14} />Langue</span>
+              <select class="input notranslate !py-2" translate="no" data-lang-select>
+                {LANGUAGES.map((l) => <option value={l.code}>{l.label}</option>)}
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-muted">Pays de livraison</span>
+              <input type="search" class="input !py-2" placeholder="Rechercher un pays…" autocomplete="off" data-country-search />
+            </label>
+            <p class="text-xs text-muted" data-country-currency></p>
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+            {
+              COUNTRY_REGIONS.map((region) => (
+                <ul aria-label={region} data-country-region>
+                  <li class="sticky top-0 bg-white px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">{region}</li>
+                  {countriesOfRegion(region).map((c) => (
+                    <li data-country-item={`${COUNTRIES[c].name} ${c}`}>
+                      <a href={`?pays=${c}`} rel="nofollow" data-country-option={c} class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas aria-[current=true]:bg-brand-50 aria-[current=true]:text-brand-800">
+                        <span class="inline-flex" aria-hidden="true"><Flag country={c} class="h-4 w-6" /></span>
+                        <span class="flex-1">{COUNTRIES[c].name}</span>
+                        <span class="notranslate text-xs font-normal text-muted" translate="no">{CURRENCIES[COUNTRIES[c].currency].label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ))
+            }
+            <p class="px-3 py-4 text-center text-sm text-muted" data-country-empty hidden>Aucun pays ne correspond.</p>
+          </div>
         </div>
       </details>
       )}
-      <a href="/compte" class="btn btn-ghost btn-sm" aria-label="Mon compte">
+      <!-- Très petits écrans : le compte est dans le menu, pour laisser la place au panier. -->
+      <a href="/compte" class="btn btn-ghost btn-sm max-[379px]:hidden" aria-label="Mon compte">
         <Icon name="user" size={22} />
       </a>
       <a href="/panier" class="btn btn-ghost btn-sm relative" aria-label="Mon panier">
@@ -164,6 +187,7 @@ const isActive = (href: string) => {
         ))
       }
       <li class="py-1"><a href="/faq" class="block py-2.5 font-bold text-brand-900">FAQ</a></li>
+      <li class="py-1 min-[380px]:hidden"><a href="/compte" class="block py-2.5 font-bold text-brand-900">Mon compte</a></li>
       <li class="flex flex-col gap-2 py-4">
         <a href="/b2b" class="btn btn-accent">{t.headerProMobile}</a>
         <a href={links.whatsappHref} class="btn btn-secondary" target="_blank" rel="noopener">
@@ -193,8 +217,11 @@ const isActive = (href: string) => {
 
 <script>
   import { showStaffLinks } from '../scripts/staff';
-  import { ensureCountry, renderCountrySwitch } from '../scripts/country';
+  import { ensureCountry, renderCountrySwitch, initCountrySearch } from '../scripts/country';
+  import { initTranslation } from '../scripts/translate';
   showStaffLinks();
+  initTranslation();
+  initCountrySearch();
 
   // Pays de la boutique (cookie) ; à la première visite d'une page en cache, demandé au serveur.
   renderCountrySwitch();

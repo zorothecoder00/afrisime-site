@@ -172,3 +172,14 @@ html[data-sale-mode="gros"] [data-mode-price="gros"] { display: block; }
 /* Liens et souligné des textes mis en forme (y compris ceux de « Textes du site »). */
 .rich-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 ins { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Traduction automatique (scripts/translate.ts) : on masque la barre et les infobulles de Google
+   Traduction, le choix de langue se fait dans l'en-tête du site. */
+html.is-translated body { top: 0 !important; position: static !important; }
+html.is-translated body > .skiptranslate,
+html.is-translated iframe.skiptranslate,
+html.is-translated #goog-gt-tt,
+html.is-translated .goog-te-balloon-frame,
+html.is-translated .goog-te-spinner-pos,
+html.is-translated [class*="VIpgJd-ZVi9od-aZ2wEe"] { display: none !important; }
+html.is-translated font { background: none !important; box-shadow: none !important; }
