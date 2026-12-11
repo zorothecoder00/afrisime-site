@@ -9,5 +9,13 @@ const html = renderMarkdown(guide.replace(/^# .*\r?\n/, ''));
 ---
 
 <AdminLayout title="Guide de l'administrateur">
+  <!-- Le guide visuel (captures annotées) complète ce guide écrit : ouvert dans un nouvel onglet. -->
+  <a href="/admin/guide-visuel" target="_blank" rel="noopener" class="card mb-4 flex max-w-4xl items-center justify-between gap-4 p-4 transition hover:ring-2 hover:ring-brand-600 sm:p-5">
+    <span>
+      <span class="block font-bold text-ink">Guide visuel</span>
+      <span class="block text-sm text-muted">Le même mode d'emploi en images : captures annotées, parcours d'achat, vie d'une commande, « Que se passe-t-il si… » et glossaire.</span>
+    </span>
+    <span class="btn btn-primary btn-sm shrink-0">Ouvrir ↗</span>
+  </a>
   <div class:list={['card prose-afs max-w-4xl p-6 sm:p-10 [&_table]:w-full [&_table]:text-sm [&_td]:border-t [&_td]:border-line [&_td]:py-2 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3 [&_th]:text-left', cardTint(0)]} set:html={html} />
 </AdminLayout>
