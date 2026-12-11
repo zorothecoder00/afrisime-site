@@ -177,12 +177,17 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
           <p class="eyebrow !text-accent-500">{t.categoriesEyebrow}</p>
           <h2 class="mt-2 text-3xl !text-white">{t.categoriesTitle}</h2>
         </div>
-        <a href="/boutique" class="hidden font-bold text-accent-500 hover:underline sm:block">Tout le catalogue →</a>
+        <div class="flex shrink-0 items-center gap-3">
+          <a href="/boutique" class="hidden font-bold text-accent-500 hover:underline sm:block">Tout le catalogue →</a>
+          <button type="button" class="hidden size-10 place-items-center rounded-full border border-white/25 text-white transition hover:bg-white/10 disabled:opacity-30 md:grid" aria-label="Rayons précédents" data-rayons-prev><Icon name="chevron" size={20} class="rotate-180" /></button>
+          <button type="button" class="hidden size-10 place-items-center rounded-full border border-white/25 text-white transition hover:bg-white/10 disabled:opacity-30 md:grid" aria-label="Rayons suivants" data-rayons-next><Icon name="chevron" size={20} /></button>
+        </div>
       </div>
-      <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <!-- Rayons sur une seule ligne qui défile horizontalement (doigt, molette, flèches). -->
+      <ul class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto scroll-smooth px-4 pb-2 sm:scroll-px-0 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" data-rayons>
         {
           categories.map((c) => (
-            <li>
+            <li class="w-36 shrink-0 snap-start sm:w-40 lg:w-44">
               <a
                 href={`/boutique?categorie=${c.id}`}
                 class="flex h-full flex-col items-center gap-3 rounded-2xl border p-5 text-center transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30"
@@ -359,6 +364,23 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
 </Layout>
 
 <script>
+  // « Nos rayons » : une ligne qui défile ; les flèches avancent d'une largeur visible et se grisent aux bouts.
+  const rayons = document.querySelector<HTMLElement>('[data-rayons]');
+  if (rayons) {
+    const prev = document.querySelector<HTMLButtonElement>('[data-rayons-prev]')!;
+    const next = document.querySelector<HTMLButtonElement>('[data-rayons-next]')!;
+    const update = () => {
+      prev.disabled = rayons.scrollLeft <= 4;
+      next.disabled = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
+    };
+    const step = () => Math.max(rayons.clientWidth * 0.8, 160);
+    prev.addEventListener('click', () => rayons.scrollBy({ left: -step() }));
+    next.addEventListener('click', () => rayons.scrollBy({ left: step() }));
+    rayons.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  }
+
   // Carrousel des rayons : flèches, points, défilement automatique (5 s) mis en pause au survol,
   // au focus clavier, quand l'onglet est caché, et désactivé si le système demande moins d'animations.
   const root = document.querySelector<HTMLElement>('[data-carousel]');

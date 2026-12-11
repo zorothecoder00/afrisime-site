@@ -144,13 +144,6 @@
   }
 }
 
-/* En-tête : menu trop long pour la largeur de l'écran → menu burger (src/components/Header.astro).
-   Hors @layer pour passer devant les utilitaires lg:block / lg:hidden. */
-[data-header][data-compact] [data-desktop-nav] { display: none; }
-[data-header][data-compact] [data-menu-toggle] { display: inline-flex; }
-[data-header][data-compact] #menu-mobile:not([hidden]) { display: block; }
-[data-header][data-compact] > div > .ml-auto { margin-left: auto; }
-
 /* Modes de vente (Unité / Carton / Gros, src/scripts/sale-mode.ts) : seuls les prix et boutons
    du mode choisi sont affichés. Mode par défaut : l'unité. */
 [data-mode-price="gros"],

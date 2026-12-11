@@ -61,42 +61,8 @@ const isActive = (href: string) => {
       <Logo class="max-[399px]:[&_img]:h-7 lg:[&_img]:h-9 xl:[&_img]:h-11" />
     </a>
 
-    <!-- Navigation desktop (dans la barre d'en-tête) -->
-    <nav aria-label="Navigation principale" class="hidden min-w-0 flex-1 lg:block" data-desktop-nav>
-      <!-- Si le menu ne tient pas sur la ligne, l'en-tête passe en menu burger (script plus bas). -->
-      <ul class="flex items-center justify-center-safe gap-0.5">
-        {
-          NAV.map((item) => (
-            <li class="group relative">
-              <a
-                href={item.href}
-                class:list={[
-                  'flex items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-sm font-semibold transition hover:bg-brand-50 hover:text-brand-700 xl:px-2',
-                  isActive(item.href) ? 'text-brand-700 shadow-[inset_0_-2px_0] shadow-brand-600' : 'text-ink',
-                ]}
-                aria-current={isActive(item.href) ? 'page' : undefined}
-              >
-                {item.label}
-                {'children' in item && item.children && <Icon name="down" size={14} />}
-              </a>
-              {'children' in item && item.children && (
-                <ul class="invisible absolute left-0 top-full z-50 min-w-60 translate-y-1 rounded-xl border border-line bg-white p-2 opacity-0 shadow-xl transition group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                  {item.children.map((child) => (
-                    <li>
-                      <a href={child.href} class="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50 hover:text-brand-700">
-                        {child.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
 
-    <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">
+    <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
       <!-- Masqué sur ordinateur : l'onglet Solutions B2B mène déjà à cette page. -->
       <a href="/b2b" class="btn btn-accent btn-sm hidden sm:inline-flex lg:hidden">{t.headerPro}</a>
       <!-- Langue et pays de la boutique : un bouton (drapeau, pays, langue) ouvre un panneau avec la
@@ -163,6 +129,40 @@ const isActive = (href: string) => {
     </div>
   </div>
 
+  <!-- Navigation desktop : sur sa propre ligne sous le logo, toujours visible (plus de menu burger sur ordinateur). -->
+    <nav aria-label="Navigation principale" class="hidden border-t border-line lg:block" data-desktop-nav>
+      <ul class="container-page flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 py-1">
+        {
+          NAV.map((item) => (
+            <li class="group relative">
+              <a
+                href={item.href}
+                class:list={[
+                  'flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold transition hover:bg-brand-50 hover:text-brand-700 xl:px-3 xl:text-[15px]',
+                  isActive(item.href) ? 'text-brand-700 shadow-[inset_0_-2px_0] shadow-brand-600' : 'text-ink',
+                ]}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+              >
+                {item.label}
+                {'children' in item && item.children && <Icon name="down" size={14} />}
+              </a>
+              {'children' in item && item.children && (
+                <ul class="invisible absolute left-0 top-full z-50 min-w-60 translate-y-1 rounded-xl border border-line bg-white p-2 opacity-0 shadow-xl transition group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                  {item.children.map((child) => (
+                    <li>
+                      <a href={child.href} class="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50 hover:text-brand-700">
+                        {child.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
   <!-- Menu mobile -->
   <nav id="menu-mobile" aria-label="Menu mobile" class="max-h-[75vh] overflow-y-auto border-t border-line bg-white lg:hidden" hidden>
     <ul class="container-page divide-y divide-line py-2">
@@ -197,23 +197,6 @@ const isActive = (href: string) => {
     </ul>
   </nav>
 </header>
-
-<!-- Menu administrable (SEO & menus) : s'il est trop long pour la largeur de l'écran, l'en-tête
-     passe en menu burger au lieu de laisser les onglets se chevaucher. En ligne pour agir avant l'affichage. -->
-<script is:inline>
-  (() => {
-    const header = document.querySelector('[data-header]');
-    const nav = header && header.querySelector('[data-desktop-nav]');
-    if (!nav) return;
-    const fit = () => {
-      delete header.dataset.compact;
-      if (nav.offsetWidth > 0 && nav.querySelector('ul').scrollWidth > nav.clientWidth) header.dataset.compact = '';
-    };
-    fit();
-    addEventListener('resize', fit);
-    if (document.fonts) document.fonts.ready.then(fit);
-  })();
-</script>
 
 <script>
   import { showStaffLinks } from '../scripts/staff';
