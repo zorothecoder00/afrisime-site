@@ -29,7 +29,16 @@ const { products, categories: allCategories, brands, categoryOf, brandOf } = awa
 // Rayons principaux seulement ; leurs sous-catégories sont comptées avec eux.
 const categories = topCategories(allCategories);
 const popular = [...products].sort((a, b) => b.data.popularity - a.data.popularity).slice(0, 8);
-const promos = products.filter((p) => p.data.badges.includes('promotion')).slice(0, 3);
+// Offres du moment : tous les produits en promotion (badge « Promotion » ou prix barré), dans un ordre
+// tiré au hasard à chaque affichage de la page, 16 au plus ; ils défilent en continu.
+const isPromo = (p: (typeof products)[number]) =>
+  p.data.badges.includes('promotion') || p.data.variants.some((v) => v.compareAtPrice && v.compareAtPrice > v.price);
+const promos = products
+  .filter(isPromo)
+  .map((p) => ({ p, r: Math.random() }))
+  .sort((a, b) => a.r - b.r)
+  .map(({ p }) => p)
+  .slice(0, 16);
 // Carrousel « produits du moment » : d'abord les produits en promotion (prix barré), puis les plus
 // populaires ; ceux qui ont une photo passent devant, les indisponibles sont écartés ; 12 au plus.
 const currency = currencyOf(Astro.locals.country);
@@ -258,7 +267,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
 
   <!-- Offres -->
   <section class="section bg-accent-100/60">
-    <div class="container-page grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center">
+    <div class="container-page grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center [&>*]:min-w-0">
       <div>
         <p class="eyebrow !text-warning">{t.promoEyebrow}</p>
         <h2 class="mt-2 text-3xl">{offer?.title ?? t.promoTitle}</h2>
@@ -266,9 +275,10 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
         <a href={offer?.ctaHref || '/boutique?badge=promotion'} class="btn btn-primary mt-6">{offer?.ctaLabel || t.promoCta}</a>
         {offer?.imageId && <img src={imageUrl(offer.imageId)} alt="" loading="lazy" class="mt-6 w-full rounded-2xl" />}
       </div>
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
-        {promos.map((p) => <ProductCard product={p} category={categoryOf(p)} brand={brandOf(p)} />)}
-      </div>
+      <!-- Produits en promotion : une ligne qui glisse en continu (ordre différent à chaque visite). -->
+      <ul class="-mx-4 flex min-w-0 gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:gap-4 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="Produits en promotion" data-offres>
+        {promos.map((p) => <li class="flex w-44 shrink-0 sm:w-52 [&>*]:w-full"><ProductCard product={p} category={categoryOf(p)} brand={brandOf(p)} /></li>)}
+      </ul>
     </div>
   </section>
 
@@ -398,93 +408,17 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
 </Layout>
 
 <script>
-  // « Nos rayons » : une ligne qui glisse en continu, sans fin (la liste est doublée pour reprendre au
-  // début sans à-coup). En pause au survol, au toucher, au focus clavier et quand l'onglet est caché ;
-  // immobile si le système demande moins d'animations. Les flèches avancent d'une largeur visible.
+  import { continuousGlide } from '../scripts/glide';
+  // « Nos rayons » et offres du moment : lignes qui glissent en continu (src/scripts/glide.ts).
   const rayons = document.querySelector<HTMLElement>('[data-rayons]');
-  if (rayons) {
-    const prev = document.querySelector<HTMLButtonElement>('[data-rayons-prev]')!;
-    const next = document.querySelector<HTMLButtonElement>('[data-rayons-next]')!;
-    const moving = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const originals = [...rayons.children] as HTMLElement[];
-    if (moving) {
-      for (const li of originals) {
-        const copy = li.cloneNode(true) as HTMLElement;
-        copy.setAttribute('aria-hidden', 'true');
-        copy.querySelectorAll('a').forEach((a) => a.setAttribute('tabindex', '-1'));
-        rayons.append(copy);
-      }
-    }
-    // Largeur d'une liste complète (écart compris) : au-delà, on revient d'autant en arrière.
-    const loop = () => (moving ? (rayons.children[originals.length] as HTMLElement).offsetLeft - originals[0].offsetLeft : 0);
-    const wrap = (x: number) => {
-      const w = loop();
-      return w > 0 ? ((x % w) + w) % w : x;
-    };
-    const step = () => Math.max(rayons.clientWidth * 0.8, 160);
-    let pos = 0;
-    let paused = false;
-    let resumeTimer: number | undefined;
-    const resume = (delay = 0) => {
-      clearTimeout(resumeTimer);
-      resumeTimer = window.setTimeout(() => {
-        pos = rayons.scrollLeft;
-        paused = false;
-      }, delay);
-    };
-    const slide = (delta: number) => {
-      paused = true;
-      let from = rayons.scrollLeft;
-      // Au début, on se place d'abord sur la copie de la liste pour pouvoir reculer.
-      if (moving && from + delta < 0) {
-        from += loop();
-        rayons.scrollTo({ left: from, behavior: 'instant' });
-      }
-      rayons.scrollTo({ left: from + delta, behavior: 'smooth' });
-      resume(1200);
-    };
-    prev.addEventListener('click', () => slide(-step()));
-    next.addEventListener('click', () => slide(step()));
-
-    const pause = () => {
-      paused = true;
-      clearTimeout(resumeTimer);
-    };
-    const zone = rayons.closest('section')!;
-    zone.addEventListener('mouseenter', pause);
-    zone.addEventListener('mouseleave', () => resume());
-    zone.addEventListener('focusin', pause);
-    zone.addEventListener('focusout', () => resume());
-    rayons.addEventListener('touchstart', pause, { passive: true });
-    rayons.addEventListener('touchend', () => resume(3000), { passive: true });
-    rayons.addEventListener('wheel', () => {
-      pause();
-      resume(1500);
-    }, { passive: true });
-
-    if (moving) {
-      const SPEED = 40; // pixels par seconde
-      let last = performance.now();
-      const frame = (now: number) => {
-        const dt = Math.min(now - last, 100) / 1000;
-        last = now;
-        if (!paused && !document.hidden) {
-          pos = wrap(pos + SPEED * dt);
-          rayons.scrollLeft = pos;
-        }
-        requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    } else {
-      prev.disabled = true;
-      const update = () => {
-        prev.disabled = rayons.scrollLeft <= 4;
-        next.disabled = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
-      };
-      rayons.addEventListener('scroll', update, { passive: true });
-      update();
-    }
-  }
+  if (rayons)
+    continuousGlide(rayons, {
+      zone: rayons.closest('section')!,
+      prev: document.querySelector<HTMLButtonElement>('[data-rayons-prev]'),
+      next: document.querySelector<HTMLButtonElement>('[data-rayons-next]'),
+    });
+  const offres = document.querySelector<HTMLElement>('[data-offres]');
+  if (offres) continuousGlide(offres, { speed: 30 });
 
   // Carrousel des produits du moment : flèches, points, défilement automatique (5 s) mis en pause au survol,
   // au focus clavier, quand l'onglet est caché, et désactivé si le système demande moins d'animations.
