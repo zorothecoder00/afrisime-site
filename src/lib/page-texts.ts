@@ -19,7 +19,7 @@ export const DEFAULT_TEXTS = {
     heroCtaShop: 'Découvrir la boutique',
     heroCtaPro: 'Je suis un professionnel',
     heroBadges: ['Paiement Mobile Money', 'Livraison sous 24 h à Lomé', 'Prix de gros pour les pros'],
-    carouselTitle: 'Faites le tour de nos rayons',
+    carouselTitle: 'Découvrez nos produits du moment',
     categoriesEyebrow: 'Nos rayons',
     categoriesTitle: 'Parcourir par catégorie',
     popularEyebrow: 'Les plus demandés',
@@ -409,7 +409,7 @@ export const TEXT_PAGES: Record<TextPage, { label: string; path: string; section
           { key: 'heroBadges', label: 'Arguments sous les boutons', kind: 'lines', max: 60, hint: `${ONE_PER_LINE} 3 à 4 conseillés.` },
         ],
       },
-      { title: 'Rayons', fields: [text('carouselTitle', 'Titre du carrousel'), text('categoriesEyebrow', 'Surtitre des catégories'), text('categoriesTitle', 'Titre des catégories')] },
+      { title: 'Rayons', fields: [text('carouselTitle', 'Titre du carrousel des produits du moment'), text('categoriesEyebrow', 'Surtitre des catégories'), text('categoriesTitle', 'Titre des catégories')] },
       {
         title: 'Produits et promotions',
         fields: [

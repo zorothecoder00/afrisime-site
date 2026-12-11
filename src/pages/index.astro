@@ -3,7 +3,10 @@ import Layout from '../layouts/Layout.astro';
 import ProductCard from '../components/ProductCard.astro';
 import Icon, { type IconName } from '../components/ui/Icon.astro';
 import { categoryFamily, getCatalog, topCategories } from '../lib/catalog';
-import { ARTICLE_TYPE_LABELS, formatDate } from '../lib/format';
+import { ARTICLE_TYPE_LABELS, formatDate, formatPrice } from '../lib/format';
+import { currencyOf } from '../lib/countries';
+import ProductImage from '../components/ui/ProductImage.astro';
+import { productUrl } from '../lib/catalog';
 import { listArticles, showcaseSource } from '../lib/content';
 import { activeCampaigns } from '../lib/promotions';
 import { imageUrl } from '../lib/media';
@@ -27,6 +30,28 @@ const { products, categories: allCategories, brands, categoryOf, brandOf } = awa
 const categories = topCategories(allCategories);
 const popular = [...products].sort((a, b) => b.data.popularity - a.data.popularity).slice(0, 8);
 const promos = products.filter((p) => p.data.badges.includes('promotion')).slice(0, 3);
+// Carrousel « produits du moment » : d'abord les produits en promotion (prix barré), puis les plus
+// populaires ; ceux qui ont une photo passent devant, les indisponibles sont écartés ; 12 au plus.
+const currency = currencyOf(Astro.locals.country);
+const bestPromo = (p: (typeof products)[number]) =>
+  p.data.variants
+    .filter((v) => v.compareAtPrice && v.compareAtPrice > v.price)
+    .map((v) => ({ v, pct: Math.round((1 - v.price / v.compareAtPrice!) * 100) }))
+    .sort((a, b) => b.pct - a.pct)[0];
+const showable = products.filter((p) => p.data.status !== 'indisponible');
+const byPopularity = [...showable].sort((a, b) => Number(b.data.images.length > 0) - Number(a.data.images.length > 0) || b.data.popularity - a.data.popularity);
+const moment = [...byPopularity.filter((p) => bestPromo(p)), ...byPopularity.filter((p) => !bestPromo(p))].slice(0, 12).map((p) => {
+  const promo = bestPromo(p);
+  const prices = p.data.variants.map((v) => v.price).filter((x) => x > 0);
+  const min = prices.length ? Math.min(...prices) : 0;
+  // En promotion : le prix remisé du format en promo, avec son format, à côté de son prix barré.
+  const price = promo
+    ? formatPrice(promo.v.price, currency)
+    : p.data.status === 'devis' || !min
+      ? 'Prix sur devis'
+      : `${new Set(prices).size > 1 ? 'À partir de ' : ''}${formatPrice(min, currency)}`;
+  return { product: p, promo, price, format: promo && p.data.variants.length > 1 ? promo.v.label : '' };
+});
 const articles = (await listArticles(3)).slice(0, 3);
 const [offer] = await activeCampaigns('accueil-offres');
 // Textes modifiables dans le back-office (Textes du site › Accueil).
@@ -105,8 +130,9 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
     </div>
   </section>
 
-  <!-- Carrousel des rayons -->
-  <section class="border-b border-line bg-white py-10 sm:py-12" aria-roledescription="carrousel" aria-label="Nos rayons en vedette" data-carousel>
+  <!-- Carrousel des produits du moment (promotions d'abord) -->
+  {moment.length > 0 && (
+  <section class="border-b border-line bg-white py-10 sm:py-12" aria-roledescription="carrousel" aria-label="Nos produits du moment" data-carousel>
     <div class="container-page">
       <h2 class="text-2xl sm:text-3xl">{t.carouselTitle}</h2>
       <div class="relative mt-6">
@@ -114,37 +140,44 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
           type="button"
           class="absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white sm:grid text-ink shadow-lg ring-1 ring-line transition hover:scale-105 hover:bg-brand-50 left-2 lg:-left-5"
           data-prev
-          aria-label="Rayon précédent"
+          aria-label="Produit précédent"
         >
           <Icon name="chevron" size={20} class="rotate-180" />
         </button>
         <ul class="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-track>
           {
-            categories.map((c, i) => (
+            moment.map(({ product: p, promo, price, format }, i) => (
               <li
-                class="w-[85%] shrink-0 snap-start sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]"
+                class="w-[70%] shrink-0 snap-start sm:w-[calc(33.333%-0.667rem)] lg:w-[calc(25%-0.75rem)] xl:w-[calc(20%-0.8rem)]"
                 aria-roledescription="diapositive"
-                aria-label={`${i + 1} sur ${categories.length} : ${c.data.name}`}
+                aria-label={`${i + 1} sur ${moment.length} : ${p.data.name}`}
                 data-slide
               >
-                <a
-                  href={`/boutique?categorie=${c.id}`}
-                  class="group relative flex h-56 flex-col justify-end overflow-hidden rounded-3xl p-6 text-white transition hover:-translate-y-0.5 sm:h-64"
-                  style={`background: linear-gradient(135deg, ${c.data.color}, ${c.data.color}cc 55%, #0a2a20)`}
-                >
-                  {c.data.image ? (
-                    <img src={imageUrl(c.data.image.id)} alt="" loading={i < 3 ? 'eager' : 'lazy'} class="absolute inset-0 size-full object-cover opacity-40 transition duration-500 group-hover:scale-105" />
-                  ) : (
-                    <Icon name={c.data.icon as IconName} size={120} class="absolute -right-4 -top-4 opacity-20 transition duration-500 group-hover:scale-110" />
-                  )}
-                  <span class="relative">
-                    <span class="grid size-12 place-items-center rounded-2xl bg-white/20 backdrop-blur">
-                      <Icon name={c.data.icon as IconName} size={26} />
-                    </span>
-                    <span class="mt-4 block text-2xl font-extrabold">{c.data.name}</span>
-                    <span class="mt-1 line-clamp-2 block text-sm text-white/85">{c.data.description}</span>
-                    <span class="mt-3 inline-flex items-center gap-1 text-sm font-bold">
-                      {countByCategory(c.id)} produits <Icon name="arrow" size={16} class="transition group-hover:translate-x-1" />
+                <a href={productUrl(p)} class="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-lg">
+                  <span class="relative block overflow-hidden bg-canvas">
+                    <ProductImage
+                      name={p.data.name}
+                      color={categoryOf(p).data.color}
+                      icon={categoryOf(p).data.icon}
+                      image={p.data.images[0]}
+                      class="aspect-square w-full transition duration-500 group-hover:scale-105"
+                    />
+                    {promo && (
+                      <span class="absolute left-2.5 top-2.5 rounded-full bg-danger px-2.5 py-1 text-xs font-extrabold text-white shadow">
+                        Promo −{promo.pct} %
+                      </span>
+                    )}
+                  </span>
+                  <span class="flex flex-1 flex-col p-3 sm:p-4">
+                    <span class="line-clamp-2 text-sm font-semibold leading-snug text-ink sm:text-[15px]">{p.data.name}</span>
+                    {format && <span class="mt-0.5 block text-xs text-muted">{format}</span>}
+                    <span class="mt-auto pt-2">
+                      <span class:list={['block text-lg font-extrabold tracking-tight', promo ? 'text-danger' : 'text-ink']}>{price}</span>
+                      {promo && (
+                        <span class="block text-[13px] font-semibold text-danger">
+                          au lieu de <s>{formatPrice(promo.v.compareAtPrice!, currency)}</s>
+                        </span>
+                      )}
                     </span>
                   </span>
                 </a>
@@ -156,16 +189,17 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
           type="button"
           class="absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white sm:grid text-ink shadow-lg ring-1 ring-line transition hover:scale-105 hover:bg-brand-50 right-2 lg:-right-5"
           data-next
-          aria-label="Rayon suivant"
+          aria-label="Produit suivant"
         >
           <Icon name="chevron" size={20} />
         </button>
       </div>
       <div class="mt-4 flex justify-center gap-2" data-dots>
-        {categories.map((c, i) => <button type="button" class="h-2 w-2 rounded-full bg-brand-200 transition-all aria-[current=true]:w-6 aria-[current=true]:bg-accent-500" aria-label={`Aller au rayon ${c.data.name}`} data-dot={i} />)}
+        {moment.map(({ product: p }, i) => <button type="button" class="h-2 w-2 rounded-full bg-brand-200 transition-all aria-[current=true]:w-6 aria-[current=true]:bg-accent-500" aria-label={`Aller au produit ${p.data.name}`} data-dot={i} />)}
       </div>
     </div>
   </section>
+  )}
 
   <Slideshow placement="accueil" class="py-10 sm:py-12" />
 
@@ -452,7 +486,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
     }
   }
 
-  // Carrousel des rayons : flèches, points, défilement automatique (5 s) mis en pause au survol,
+  // Carrousel des produits du moment : flèches, points, défilement automatique (5 s) mis en pause au survol,
   // au focus clavier, quand l'onglet est caché, et désactivé si le système demande moins d'animations.
   const root = document.querySelector<HTMLElement>('[data-carousel]');
   if (root) {
