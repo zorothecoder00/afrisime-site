@@ -1,5 +1,5 @@
 ---
-// Boutique, sur le modèle des résultats de recherche Alibaba : grande barre de recherche,
+// Boutique, sur le modèle des résultats de recherche Alibaba : barre de recherche au-dessus des résultats,
 // rayons en pastilles, filtres à gauche, tri en onglets, filtres rapides et filtres actifs
 // au-dessus d'une grille de cartes, pagination numérotée. Recherche et filtres sont instantanés
 // (côté navigateur) et reflétés dans l'URL, donc partageables.
@@ -77,16 +77,10 @@ const legend = 'text-sm font-extrabold text-ink';
       </div>
     )
   }
-  <!-- Recherche et rayons -->
+  <!-- Rayons (la recherche est au-dessus des résultats, pour voir la liste pendant la saisie) -->
   <section class="border-b border-line bg-white">
     <div class="container-page py-5">
       <Breadcrumbs items={[{ label: 'Boutique' }]} />
-      <form class="mt-4 flex max-w-3xl items-stretch overflow-hidden rounded-full border-2 border-accent-500 bg-white focus-within:ring-4 focus-within:ring-accent-100" role="search" data-search-form>
-        <label for="q" class="sr-only">Rechercher dans le catalogue</label>
-        <span class="grid place-items-center pl-5 text-muted"><Icon name="search" size={20} /></span>
-        <input id="q" name="q" type="search" class="min-w-0 flex-1 border-0 bg-transparent px-3 py-3 text-base focus:outline-none" placeholder="Riz, huile 5 L, AFS-CER-001…" autocomplete="off" />
-        <button type="submit" class="m-1 rounded-full bg-accent-500 px-5 text-sm font-extrabold text-brand-950 hover:bg-accent-600 hover:text-white sm:px-8">Rechercher</button>
-      </form>
       <ul class="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Rayons">
         <li>
           <button type="button" class="chip" data-category-chip="" aria-pressed="true">Tous les rayons</button>
@@ -240,8 +234,15 @@ const legend = 'text-sm font-extrabold text-ink';
         </div>
 
         <!-- Unité / Carton / Gros : les prix affichés et ajoutés au panier suivent ce choix. -->
-        <div class="mt-3 rounded-xl bg-accent-100/60 p-3">
+        <!-- Recherche juste au-dessus de la grille : la liste reste visible pendant la saisie. -->
+        <div class="mt-3 flex flex-col gap-3 rounded-xl bg-accent-100/60 p-3 md:flex-row md:items-center">
           <SaleModeSwitch />
+          <form class="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-full border-2 border-accent-500 bg-white focus-within:ring-4 focus-within:ring-accent-100" role="search" data-search-form>
+            <label for="q" class="sr-only">Rechercher dans le catalogue</label>
+            <span class="grid place-items-center pl-4 text-muted"><Icon name="search" size={18} /></span>
+            <input id="q" name="q" type="search" class="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-base focus:outline-none" placeholder="Riz, huile 5 L, AFS-CER-001…" autocomplete="off" />
+            <button type="submit" class="m-1 rounded-full bg-accent-500 px-4 text-sm font-extrabold text-brand-950 hover:bg-accent-600 hover:text-white sm:px-6">Rechercher</button>
+          </form>
         </div>
 
         <div class="relative mt-3 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="radiogroup" aria-label="Trier par" data-sort>
