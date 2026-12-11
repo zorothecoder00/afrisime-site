@@ -49,14 +49,14 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
   <div class="border-b border-line bg-brand-950 text-white">
     <div class="container-page flex flex-wrap items-center justify-between gap-3 pt-5">
       <p class="text-xs font-bold uppercase tracking-[0.14em] text-brand-200">Back-office AfriSime</p>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-white/20 bg-brand-800 px-4 py-2 text-sm text-brand-100 shadow-sm">
-        <span><span class="font-semibold text-white">{me.name}</span> · {ROLE_LABELS[me.role as RoleName]}</span>
-        <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-accent-500 bg-white px-4 py-2 text-sm text-muted shadow-md">
+        <span><span class="font-semibold text-ink">{me.name}</span> · {ROLE_LABELS[me.role as RoleName]}</span>
+        <span class="hidden h-4 w-px bg-line sm:block" aria-hidden="true"></span>
         {
           scope.allowed.length > 1 ? (
             <details class="relative">
-              <summary class="cursor-pointer list-none font-semibold hover:text-white [&::-webkit-details-marker]:hidden">
-                Pays : <span class="inline-flex items-center gap-1.5 text-white">{scope.selected && <Flag country={scope.selected} />}{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
+              <summary class="cursor-pointer list-none font-semibold text-ink hover:text-brand-700 [&::-webkit-details-marker]:hidden">
+                Pays : <span class="inline-flex items-center gap-1.5 text-ink">{scope.selected && <Flag country={scope.selected} />}{scope.selected ? COUNTRIES[scope.selected].name : 'Tous'}</span> ▾
               </summary>
               <ul class="absolute right-0 z-50 mt-2 max-h-[70vh] w-56 overflow-y-auto rounded-xl border border-line bg-white p-1 text-sm text-ink shadow-lg">
                 <li><a href={`/admin/pays?c=ALL&retour=${returnTo}`} class:list={['block rounded-lg px-3 py-2 hover:bg-canvas', !scope.selected && 'font-bold text-brand-800']}>Tous mes pays</a></li>
@@ -66,15 +66,15 @@ const isActive = (href: string) => (href === '/admin' ? path === '/admin' || pat
               </ul>
             </details>
           ) : (
-            <span class="inline-flex items-center gap-1.5">Pays : <Flag country={scope.allowed[0]} /><span class="font-semibold text-white">{COUNTRIES[scope.allowed[0]].name}</span></span>
+            <span class="inline-flex items-center gap-1.5">Pays : <Flag country={scope.allowed[0]} /><span class="font-semibold text-ink">{COUNTRIES[scope.allowed[0]].name}</span></span>
           )
         }
-        <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
-        <a href="/compte/securite" class="font-semibold underline-offset-4 hover:text-white hover:underline">Mot de passe & 2FA</a>
-        <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
-        <a href="/admin/aide" class="font-semibold underline-offset-4 hover:text-white hover:underline">Aide</a>
-        <span class="hidden h-4 w-px bg-white/25 sm:block" aria-hidden="true"></span>
-        <a href="/" class="font-semibold underline-offset-4 hover:text-white hover:underline">Voir le site ↗</a>
+        <span class="hidden h-4 w-px bg-line sm:block" aria-hidden="true"></span>
+        <a href="/compte/securite" class="font-semibold underline-offset-4 text-brand-800 hover:text-brand-600 hover:underline">Mot de passe & 2FA</a>
+        <span class="hidden h-4 w-px bg-line sm:block" aria-hidden="true"></span>
+        <a href="/admin/aide" class="font-semibold underline-offset-4 text-brand-800 hover:text-brand-600 hover:underline">Aide</a>
+        <span class="hidden h-4 w-px bg-line sm:block" aria-hidden="true"></span>
+        <a href="/" class="font-semibold underline-offset-4 text-brand-800 hover:text-brand-600 hover:underline">Voir le site ↗</a>
       </div>
     </div>
     <nav aria-label="Navigation du back-office" class="container-page mt-3 flex flex-wrap gap-1.5 pb-3">
