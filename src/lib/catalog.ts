@@ -154,65 +154,68 @@ async function loadCatalog(includeUnpublished: boolean) {
 }
 
 /**
- * Prix d'un format dans un pays : Togo = prix de base ; Bénin = prix du Bénin s'il est saisi, sinon
- * ceux du Togo ; Ghana = prix du Ghana (en pesewas), sinon le format n'y est pas vendu (null) ;
- * autres pays = prix du Togo convertis dans leur monnaie (src/lib/currencies.ts, taux `rates`),
- * paliers de gros et prix pro compris (le FCFA de la CEMAC est à parité : pas de conversion).
- * Gros : paliers du Togo, au prix du pays saisi pour chaque palier (Bénin : prix du Togo à défaut ;
- * Ghana : un palier sans prix en cedis n'y est pas proposé). Les types de prix (crédit…) restent propres
- * au Togo et aux pays en FCFA sans prix spécifique.
+ * Prix d'un format dans un pays, calculés à partir des prix saisis pour le Togo (en FCFA) :
+ * - Togo, et pays du franc CFA (UEMOA, CEMAC, à parité) : prix du Togo tels quels ;
+ * - Bénin : prix du Bénin s'il est saisi (prix et paliers), sinon ceux du Togo ;
+ * - tous les autres pays (Ghana compris) : prix du Togo convertis automatiquement dans la monnaie du
+ *   pays au taux de Paramètres › Devises (src/lib/currencies.ts, taux `rates`) : prix, prix barré,
+ *   prix pro, paliers de gros et types de prix (crédit…). Au Ghana, un prix en cedis saisi dans la
+ *   fiche (format ou palier) remplace le prix converti.
  */
 export function variantForCountry(v: ProductVariant, country: CountryCode, rates: Rates = {}): ProductVariant | null {
   const { byCountry, ...base } = v;
   if (country === DEFAULT_COUNTRY) return base;
-  if (country !== 'BJ' && country !== 'GH') {
-    const currency = currencyOf(country);
-    if (currency === 'XOF' || currency === 'XAF') return base;
-    const convert = (n: number | undefined) => (n === undefined ? undefined : convertFromXof(n, currency, rates));
-    const gros = base.sale?.gros;
+  const currency = currencyOf(country);
+  if (country !== 'BJ' && (currency === 'XOF' || currency === 'XAF')) return base;
+
+  if (country === 'BJ') {
+    const local = byCountry?.BJ;
+    if (!local) return base;
+    const baseGros = base.sale?.gros;
+    const tiers = baseGros?.tiers?.length
+      ? baseGros.tiers.map(({ byCountry: tierPrices, ...t }) => ({ ...t, price: tierPrices?.BJ ?? t.price }))
+      : local.grosPrice
+        ? [{ min: grosTiers(baseGros)[0]?.min ?? 1, price: local.grosPrice }]
+        : grosTiers(baseGros);
+    const gros = tiers.length ? { tiers, ...(baseGros?.max ? { max: baseGros.max } : {}) } : undefined;
     return {
       ...base,
-      price: convert(base.price)!,
-      compareAtPrice: convert(base.compareAtPrice),
-      proPrice: convert(base.proPrice),
+      price: local.price,
+      compareAtPrice: local.compareAtPrice,
+      proPrice: undefined,
       prices: undefined,
-      sale: {
-        ...(base.sale?.unite ? { unite: base.sale.unite } : {}),
-        ...(gros
-          ? {
-              gros: {
-                ...gros,
-                tiers: gros.tiers?.map(({ byCountry: _local, ...t }) => ({ ...t, price: convert(t.price)! })),
-                ...(gros.price !== undefined ? { price: convert(gros.price) } : {}),
-              },
-            }
-          : {}),
-      },
+      sale: { ...(base.sale?.unite ? { unite: base.sale.unite } : {}), ...(gros ? { gros } : {}) },
     };
   }
-  const local = byCountry?.[country];
-  if (!local) return country === 'GH' ? null : base;
-  const code = country;
-  const baseGros = base.sale?.gros;
-  // Paliers au prix du pays ; ancien prix de gros unique du pays : un seul palier.
-  const tiers = baseGros?.tiers?.length
-    ? baseGros.tiers.flatMap(({ byCountry: tierPrices, ...t }) => {
-        const price = tierPrices?.[code] ?? (code === 'BJ' ? t.price : undefined);
-        return price ? [{ ...t, price }] : [];
-      })
-    : local.grosPrice
-      ? [{ min: grosTiers(baseGros)[0]?.min ?? 1, price: local.grosPrice }]
-      : code === 'BJ'
-        ? grosTiers(baseGros)
-        : [];
-  const gros = tiers.length ? { tiers, ...(baseGros?.max ? { max: baseGros.max } : {}) } : undefined;
+
+  // Conversion depuis le FCFA ; au Ghana, les prix en cedis saisis passent devant.
+  const convert = (n: number | undefined) => (n === undefined ? undefined : convertFromXof(n, currency, rates));
+  const local = country === 'GH' ? byCountry?.GH : undefined;
+  const gros = base.sale?.gros;
+  const localGros = local?.grosPrice;
+  const tiers = gros?.tiers?.length
+    ? gros.tiers.map(({ byCountry: tierPrices, ...t }) => ({ ...t, price: (country === 'GH' ? tierPrices?.GH : undefined) ?? convert(t.price)! }))
+    : localGros
+      ? [{ min: grosTiers(gros)[0]?.min ?? 1, price: localGros }]
+      : undefined;
   return {
     ...base,
-    price: local.price,
-    compareAtPrice: local.compareAtPrice,
-    proPrice: undefined,
-    prices: undefined,
-    sale: { ...(base.sale?.unite ? { unite: base.sale.unite } : {}), ...(gros ? { gros } : {}) },
+    price: local?.price ?? convert(base.price)!,
+    compareAtPrice: local ? local.compareAtPrice : convert(base.compareAtPrice),
+    proPrice: convert(base.proPrice),
+    prices: base.prices ? Object.fromEntries(Object.entries(base.prices).map(([k, n]) => [k, convert(n)!])) : undefined,
+    sale: {
+      ...(base.sale?.unite ? { unite: base.sale.unite } : {}),
+      ...(gros
+        ? {
+            gros: {
+              ...gros,
+              ...(tiers ? { tiers } : {}),
+              ...(gros.price !== undefined ? { price: convert(gros.price) } : {}),
+            },
+          }
+        : {}),
+    },
   };
 }
 

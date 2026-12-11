@@ -87,8 +87,8 @@ function parseSale(r: Record<string, string>, variant: ProductVariant, countries
 
 /**
  * Prix d'un format au Bénin et au Ghana (champs « bj_* », « gh_* » : prix, prix barré), dans la
- * monnaie du pays. Bénin : facultatif (prix du Togo à défaut). Ghana : sans prix, le format n'y est
- * pas vendu. Les prix de gros de ces pays sont saisis dans chaque palier (parseSale).
+ * monnaie du pays, facultatifs. Bénin : prix du Togo à défaut. Ghana : prix du Togo convertis en cedis
+ * à défaut (src/lib/catalog.ts). Les prix de gros de ces pays sont saisis dans chaque palier (parseSale).
  * Renvoie un message d'erreur éventuel.
  */
 function parseCountryPrices(r: Record<string, string>, variant: ProductVariant, countries: CountryCode[]): string | undefined {
@@ -159,7 +159,6 @@ export function parseProductForm(form: FormData) {
     variants.push(variant);
   }
   if (!variants.length) errors.variants ??= 'Ajoutez au moins un format avec son prix.';
-  if (countries.includes('GH') && !variants.some((v) => v.byCountry?.GH)) errors.variants ??= 'Ghana : indiquez le prix en cedis d’au moins un format.';
 
   const features: ProductFeature[] = rows(form, 'features')
     .filter((r) => r.label && r.value)

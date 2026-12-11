@@ -101,7 +101,7 @@ const priceTypes = await listPriceTypes();
 const imageMeta = new Map(all.flatMap((p) => p.data.images).map((i) => [i.id, i]));
 // Pays de vente ; prix du Bénin (FCFA) et du Ghana (cedis), affichés si le pays est coché.
 const saleCountries = (draft.countries?.length ? draft.countries : ['TG']).filter(isCountry);
-// Togo, Bénin et Ghana en tête ; les 51 autres pays (au prix du Togo, en FCFA) dans un bloc repliable.
+// Togo, Bénin et Ghana en tête ; les 51 autres pays (prix du Togo convertis dans leur monnaie) dans un bloc repliable.
 const MAIN_COUNTRIES: CountryCode[] = ['TG', 'BJ', 'GH'];
 const otherSelected = saleCountries.filter((c) => !MAIN_COUNTRIES.includes(c));
 const countryFields = [
@@ -276,12 +276,12 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                     <ul class="mt-1 list-disc space-y-0.5 pl-5" data-tier-summary></ul>
                   </div>
                   <p class="mt-2 text-xs text-muted" data-country-col="BJ">Bénin : un prix laissé vide reprend celui du Togo.</p>
-                  <p class="mt-1 text-xs text-muted" data-country-col="GH">Ghana : un palier sans prix en cedis n'y est pas proposé.</p>
+                  <p class="mt-1 text-xs text-muted" data-country-col="GH">Ghana : un palier laissé vide reprend le prix du Togo converti en cedis au taux du jour.</p>
                 </fieldset>
 
                 {(['BJ', 'GH'] as const).map((c) => (
                   <fieldset class="mt-4" data-country-col={c}>
-                    <legend class="text-sm font-semibold text-brand-700">Prix au {COUNTRIES[c].name} ({CURRENCY_LABEL[currencyOf(c)]}){c === 'BJ' ? ' — facultatif : sans prix, ceux du Togo' : ' — obligatoire pour y vendre ce format'}</legend>
+                    <legend class="text-sm font-semibold text-brand-700">Prix au {COUNTRIES[c].name} ({CURRENCY_LABEL[currencyOf(c)]}){c === 'BJ' ? ' — facultatif : sans prix, ceux du Togo' : ' — facultatif : sans prix, ceux du Togo convertis en cedis au taux du jour'}</legend>
                     <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       {countryFields.map((f) => (
                         <label class="block"><span class="label">{f.label}</span><input name={`variants[${i}][${c.toLowerCase()}_${f.name}]`} value={countryValue(v, c, f.key)} inputmode="decimal" class="input" /></label>
@@ -366,7 +366,7 @@ const title = isNew ? 'Nouveau produit' : (row?.name ?? 'Produit');
                 <label class="flex items-center gap-2"><input type="checkbox" name="countries" value={c} checked={saleCountries.includes(c)} class="size-4 accent-brand-700" data-country-toggle /><Flag country={c} />{COUNTRIES[c].name}</label>
               ))}
             </div>
-            <span class="hint block">Prix du Bénin et du Ghana : colonnes du tableau des formats (Bénin facultatif, prix du Togo à défaut ; Ghana en cedis, obligatoire).</span>
+            <span class="hint block">Prix du Bénin et du Ghana : colonnes du tableau des formats, facultatives (Bénin : prix du Togo à défaut ; Ghana : prix du Togo convertis en cedis). Dans tous les autres pays, les prix du Togo (formats, prix barré, paliers de gros, types de prix) sont convertis automatiquement au taux de Paramètres › Devises.</span>
             <details class="mt-3 rounded-lg border border-line bg-white/60 p-3" open={otherSelected.length > 0}>
               <summary class="cursor-pointer text-sm font-semibold">Autres pays d'Afrique : {otherSelected.length} coché{otherSelected.length > 1 ? 's' : ''} sur {COUNTRY_CODES.length - MAIN_COUNTRIES.length}</summary>
               <p class="hint mt-1">Prix du Togo convertis automatiquement dans la monnaie de chaque pays (taux : Paramètres › Devises) ; pays du FCFA : mêmes prix qu'au Togo.</p>
