@@ -364,7 +364,7 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
 </Layout>
 
 <script>
-  // « Nos rayons » : une ligne qui défile ; les flèches avancent d'une largeur visible et se grisent aux bouts.
+  // « Nos rayons » : une ligne qui défile toute seule ; les flèches avancent d'une largeur visible et se grisent aux bouts.
   const rayons = document.querySelector<HTMLElement>('[data-rayons]');
   if (rayons) {
     const prev = document.querySelector<HTMLButtonElement>('[data-rayons-prev]')!;
@@ -379,6 +379,37 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
     rayons.addEventListener('scroll', update, { passive: true });
     addEventListener('resize', update);
     update();
+
+    // Défilement automatique : une carte toutes les 3 s, retour au début une fois au bout. En pause
+    // au survol, au toucher, au focus clavier et quand l'onglet est caché ; désactivé si le système
+    // demande moins d'animations.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let paused = false;
+      let resumeTimer: number | undefined;
+      const card = () => (rayons.firstElementChild as HTMLElement | null)?.offsetWidth ?? 160;
+      setInterval(() => {
+        if (paused || document.hidden) return;
+        const atEnd = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
+        if (atEnd) rayons.scrollTo({ left: 0 });
+        else rayons.scrollBy({ left: card() + 12 });
+      }, 3000);
+      const pause = () => {
+        paused = true;
+        clearTimeout(resumeTimer);
+      };
+      const resume = (delay = 0) => {
+        clearTimeout(resumeTimer);
+        resumeTimer = window.setTimeout(() => (paused = false), delay);
+      };
+      const zone = rayons.closest('section')!;
+      zone.addEventListener('mouseenter', pause);
+      zone.addEventListener('mouseleave', () => resume());
+      zone.addEventListener('focusin', pause);
+      zone.addEventListener('focusout', () => resume());
+      // Au doigt : reprise 5 s après que le visiteur a lâché la liste.
+      rayons.addEventListener('touchstart', pause, { passive: true });
+      rayons.addEventListener('touchend', () => resume(5000), { passive: true });
+    }
   }
 
   // Carrousel des rayons : flèches, points, défilement automatique (5 s) mis en pause au survol,
