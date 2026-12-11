@@ -183,11 +183,11 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
           <button type="button" class="hidden size-10 place-items-center rounded-full border border-white/25 text-white transition hover:bg-white/10 disabled:opacity-30 md:grid" aria-label="Rayons suivants" data-rayons-next><Icon name="chevron" size={20} /></button>
         </div>
       </div>
-      <!-- Rayons sur une seule ligne qui défile horizontalement (doigt, molette, flèches). -->
-      <ul class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto scroll-smooth px-4 pb-2 sm:scroll-px-0 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" data-rayons>
+      <!-- Rayons sur une seule ligne qui glisse en continu (et au doigt, à la molette, aux flèches). -->
+      <ul class="-mx-4 mt-8 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" data-rayons>
         {
           categories.map((c) => (
-            <li class="w-36 shrink-0 snap-start sm:w-40 lg:w-44">
+            <li class="w-36 shrink-0 sm:w-40 lg:w-44">
               <a
                 href={`/boutique?categorie=${c.id}`}
                 class="flex h-full flex-col items-center gap-3 rounded-2xl border p-5 text-center transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30"
@@ -364,51 +364,91 @@ const b2bSegments = t.b2bSegments.map((r, i) => ({ ...r, icon: segmentIcons[i] }
 </Layout>
 
 <script>
-  // « Nos rayons » : une ligne qui défile toute seule ; les flèches avancent d'une largeur visible et se grisent aux bouts.
+  // « Nos rayons » : une ligne qui glisse en continu, sans fin (la liste est doublée pour reprendre au
+  // début sans à-coup). En pause au survol, au toucher, au focus clavier et quand l'onglet est caché ;
+  // immobile si le système demande moins d'animations. Les flèches avancent d'une largeur visible.
   const rayons = document.querySelector<HTMLElement>('[data-rayons]');
   if (rayons) {
     const prev = document.querySelector<HTMLButtonElement>('[data-rayons-prev]')!;
     const next = document.querySelector<HTMLButtonElement>('[data-rayons-next]')!;
-    const update = () => {
-      prev.disabled = rayons.scrollLeft <= 4;
-      next.disabled = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
+    const moving = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const originals = [...rayons.children] as HTMLElement[];
+    if (moving) {
+      for (const li of originals) {
+        const copy = li.cloneNode(true) as HTMLElement;
+        copy.setAttribute('aria-hidden', 'true');
+        copy.querySelectorAll('a').forEach((a) => a.setAttribute('tabindex', '-1'));
+        rayons.append(copy);
+      }
+    }
+    // Largeur d'une liste complète (écart compris) : au-delà, on revient d'autant en arrière.
+    const loop = () => (moving ? (rayons.children[originals.length] as HTMLElement).offsetLeft - originals[0].offsetLeft : 0);
+    const wrap = (x: number) => {
+      const w = loop();
+      return w > 0 ? ((x % w) + w) % w : x;
     };
     const step = () => Math.max(rayons.clientWidth * 0.8, 160);
-    prev.addEventListener('click', () => rayons.scrollBy({ left: -step() }));
-    next.addEventListener('click', () => rayons.scrollBy({ left: step() }));
-    rayons.addEventListener('scroll', update, { passive: true });
-    addEventListener('resize', update);
-    update();
+    let pos = 0;
+    let paused = false;
+    let resumeTimer: number | undefined;
+    const resume = (delay = 0) => {
+      clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        pos = rayons.scrollLeft;
+        paused = false;
+      }, delay);
+    };
+    const slide = (delta: number) => {
+      paused = true;
+      let from = rayons.scrollLeft;
+      // Au début, on se place d'abord sur la copie de la liste pour pouvoir reculer.
+      if (moving && from + delta < 0) {
+        from += loop();
+        rayons.scrollTo({ left: from, behavior: 'instant' });
+      }
+      rayons.scrollTo({ left: from + delta, behavior: 'smooth' });
+      resume(1200);
+    };
+    prev.addEventListener('click', () => slide(-step()));
+    next.addEventListener('click', () => slide(step()));
 
-    // Défilement automatique : une carte toutes les 3 s, retour au début une fois au bout. En pause
-    // au survol, au toucher, au focus clavier et quand l'onglet est caché ; désactivé si le système
-    // demande moins d'animations.
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      let paused = false;
-      let resumeTimer: number | undefined;
-      const card = () => (rayons.firstElementChild as HTMLElement | null)?.offsetWidth ?? 160;
-      setInterval(() => {
-        if (paused || document.hidden) return;
-        const atEnd = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
-        if (atEnd) rayons.scrollTo({ left: 0 });
-        else rayons.scrollBy({ left: card() + 12 });
-      }, 3000);
-      const pause = () => {
-        paused = true;
-        clearTimeout(resumeTimer);
+    const pause = () => {
+      paused = true;
+      clearTimeout(resumeTimer);
+    };
+    const zone = rayons.closest('section')!;
+    zone.addEventListener('mouseenter', pause);
+    zone.addEventListener('mouseleave', () => resume());
+    zone.addEventListener('focusin', pause);
+    zone.addEventListener('focusout', () => resume());
+    rayons.addEventListener('touchstart', pause, { passive: true });
+    rayons.addEventListener('touchend', () => resume(3000), { passive: true });
+    rayons.addEventListener('wheel', () => {
+      pause();
+      resume(1500);
+    }, { passive: true });
+
+    if (moving) {
+      const SPEED = 40; // pixels par seconde
+      let last = performance.now();
+      const frame = (now: number) => {
+        const dt = Math.min(now - last, 100) / 1000;
+        last = now;
+        if (!paused && !document.hidden) {
+          pos = wrap(pos + SPEED * dt);
+          rayons.scrollLeft = pos;
+        }
+        requestAnimationFrame(frame);
       };
-      const resume = (delay = 0) => {
-        clearTimeout(resumeTimer);
-        resumeTimer = window.setTimeout(() => (paused = false), delay);
+      requestAnimationFrame(frame);
+    } else {
+      prev.disabled = true;
+      const update = () => {
+        prev.disabled = rayons.scrollLeft <= 4;
+        next.disabled = rayons.scrollLeft + rayons.clientWidth >= rayons.scrollWidth - 4;
       };
-      const zone = rayons.closest('section')!;
-      zone.addEventListener('mouseenter', pause);
-      zone.addEventListener('mouseleave', () => resume());
-      zone.addEventListener('focusin', pause);
-      zone.addEventListener('focusout', () => resume());
-      // Au doigt : reprise 5 s après que le visiteur a lâché la liste.
-      rayons.addEventListener('touchstart', pause, { passive: true });
-      rayons.addEventListener('touchend', () => resume(5000), { passive: true });
+      rayons.addEventListener('scroll', update, { passive: true });
+      update();
     }
   }
 
