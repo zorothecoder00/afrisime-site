@@ -75,7 +75,7 @@ La page Programmes & Projets (`/programmes`) ne demande **ni migration ni variab
 
 ## Tâche planifiée
 
-`vercel.json` déclare un cron quotidien (3 h UTC) sur `/api/cron/sync` : revérification des paiements en attente, renvoi à l'ERP/CRM, annulation des commandes impayées depuis 72 h, purge des compteurs. Sur l'offre Vercel Pro, la fréquence peut être augmentée (ex. `*/15 * * * *`).
+`vercel.json` déclare un cron quotidien (3 h UTC) sur `/api/cron/sync` : revérification des paiements en attente, renvoi à l'ERP/CRM, annulation des commandes impayées depuis 24 h (stock rendu), purge des compteurs. Sur l'offre Vercel Pro, la fréquence peut être augmentée (ex. `*/15 * * * *`).
 
 ## Cache
 

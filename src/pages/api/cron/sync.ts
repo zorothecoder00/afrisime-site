@@ -19,7 +19,7 @@ import { ONLINE_METHODS, refreshStalePayments } from '../../../lib/payments/serv
 import { refreshRates } from '../../../lib/rates';
 import { json } from '../../../lib/server';
 
-const UNPAID_CANCEL_HOURS = 72;
+const UNPAID_CANCEL_HOURS = 24;
 const BATCH = 50;
 
 function authorized(request: Request) {

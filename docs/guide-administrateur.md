@@ -27,7 +27,7 @@ Toutes les actions sensibles (connexion, changement de statut, publication, supp
 
 **Commandes** liste toutes les commandes ; filtrez par statut, cherchez par numéro, nom ou téléphone.
 
-- **En attente de paiement** : le client a choisi Mobile Money ou carte et n'a pas encore payé. Dès que le prestataire confirme le paiement, la commande passe seule à **Confirmée**. Sans paiement sous 72 h, elle est annulée automatiquement.
+- **En attente de paiement** : le client a choisi Mobile Money ou carte et n'a pas encore payé. Dès que le prestataire confirme le paiement, la commande passe seule à **Confirmée**. Sans paiement sous 24 h, elle est annulée automatiquement (à la tâche planifiée de la nuit suivante) et son stock est rendu.
 - **À valider** : le client a choisi un type de prix « à valider » (ex. prix à crédit, voir 5). Il n'a rien payé. Appelez-le pour convenir des conditions (dossier, échéancier…), puis passez la commande en **Confirmée** (ou **Annulée**). Elle n'est ni transmise à AfriGes ni annulée automatiquement tant qu'elle est à valider.
 - **Confirmée** : payée en ligne, payable à la livraison ou validée par l'équipe. Si elle est du **Togo**, elle est transmise à **AfriGes** (voir « Commandes et AfriGes » ci-dessous).
 - Faites avancer la commande : **En préparation › Expédiée › Livrée**. À chaque étape, le client est prévenu (e-mail, SMS/WhatsApp selon les prestataires configurés).
@@ -135,7 +135,7 @@ Une modification du prix à l'unité faite ici est donc remplacée le lendemain 
 
 - **Fiche produit** : la disponibilité suit le **format choisi** : « Ce format est épuisé », « Plus que 8 en stock », ou « En stock, prêt à être livré ». La quantité ne peut pas dépasser le stock ; un carton de 24 en prend 24 pièces. Les boutons d'achat se désactivent si le stock ne suffit pas.
 - **Panier et commande** : une quantité supérieure au stock est ramenée au maximum disponible (« plus que 12 disponibles, quantité ajustée »), ou l'article est retiré s'il n'en reste pas assez.
-- **Commande enregistrée** (à payer en ligne, à valider ou payable à la livraison) : son stock est **déduit aussitôt** sur le site, et la commande est refusée si un article vient de partir (deux clients ne peuvent pas acheter la dernière pièce). Une commande **annulée** avant expédition le rend, y compris une commande en ligne restée impayée 72 h (annulée automatiquement). À la synchro AfriGes suivante, le stock reçu est diminué des commandes du site pas encore expédiées (AfriGes ne les sort du dépôt qu'à la validation du bon de sortie).
+- **Commande enregistrée** (à payer en ligne, à valider ou payable à la livraison) : son stock est **déduit aussitôt** sur le site, et la commande est refusée si un article vient de partir (deux clients ne peuvent pas acheter la dernière pièce). Une commande **annulée** avant expédition le rend, y compris une commande en ligne restée impayée 24 h (annulée automatiquement). À la synchro AfriGes suivante, le stock reçu est diminué des commandes du site pas encore expédiées (AfriGes ne les sort du dépôt qu'à la validation du bon de sortie).
 - Un produit « Sur commande » n'est pas limité par le stock. À 0, un produit disponible passe « Temporairement indisponible » ; il redevient disponible quand le stock revient.
 - **Synchro** : chaque heure (GitHub Actions) et chaque nuit (Vercel). L'offre gratuite de Vercel n'autorise qu'une tâche planifiée par jour, d'où le relais horaire par GitHub.
 
