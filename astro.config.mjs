@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig, envField } from 'astro/config';
+import { defineConfig, envField, fontProviders } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
 
@@ -15,6 +15,20 @@ export default defineConfig({
 
   // Domaine public (sitemap, canonical, Open Graph). Défini par SITE_URL au moment du build.
   site: process.env.SITE_URL || "https://votre-domaine.com",
+
+  // Police Plus Jakarta Sans téléchargée au build et servie par le site (cache long, préchargée) :
+  // plus d'appel à Google Fonts, qui retardait l'affichage. Utilisée via --font-sans (src/styles/global.css).
+  fonts: [
+    {
+      provider: fontProviders.google(),
+      name: 'Plus Jakarta Sans',
+      cssVariable: '--font-jakarta',
+      weights: ['400 800'],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext'],
+      fallbacks: ['ui-sans-serif', 'system-ui', 'sans-serif'],
+    },
+  ],
 
   // Toutes les pages sont rendues côté serveur : le catalogue, les contenus et les paramètres
   // viennent du back-office. Les pages publiques sont mises en cache par le CDN (src/middleware.ts).

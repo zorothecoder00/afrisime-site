@@ -14,6 +14,7 @@ import { clean, isValidEmail, isValidPhone } from '../../lib/validation';
 const TYPES: LeadType[] = ['b2b', 'fournisseur', 'partenaire', 'contact', 'newsletter', 'investisseur', 'candidature', 'reclamation'];
 const KNOWN_FIELDS = new Set(['type', 'source', 'name', 'phone', 'email', 'company', 'need', 'consent', 'website', 'documents']);
 const MAX_FILES = 3;
+const MAX_DETAILS = 30;
 
 async function readBody(request: Request): Promise<{ fields: Record<string, unknown>; files: File[] } | null> {
   const type = request.headers.get('content-type') ?? '';
@@ -85,7 +86,9 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   }
 
   const details: Record<string, string> = {};
+  // Champs propres à chaque formulaire : 30 au plus (un robot ne remplit pas la base de champs inventés).
   for (const [key, value] of Object.entries(body)) {
+    if (Object.keys(details).length >= MAX_DETAILS) break;
     if (!KNOWN_FIELDS.has(key) && typeof value === 'string') details[key.slice(0, 40)] = clean(value);
   }
 

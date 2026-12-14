@@ -29,7 +29,15 @@ export function errorMessage(error: { code?: string; status?: number; message?: 
 /** Adresse de retour après connexion : uniquement un chemin interne (pas de redirection vers un autre site). */
 export function safeReturn(fallback = '/compte'): string {
   const value = new URLSearchParams(location.search).get('retour');
-  return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : fallback;
+  if (!value || !value.startsWith('/')) return fallback;
+  // Le navigateur ignore tabulations et retours à la ligne et lit « \ » comme « / » : « /%09/site.com »
+  // deviendrait « //site.com ». On résout donc l'adresse comme lui, et on exige la même origine.
+  try {
+    const url = new URL(value, location.origin);
+    return url.origin === location.origin ? url.pathname + url.search + url.hash : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /** Après connexion ou inscription : le panier sera fusionné avec celui du compte à la page suivante. */

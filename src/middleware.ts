@@ -1,11 +1,12 @@
 // 1. Lit la session là où elle sert (/compte, /admin, /api) et protège les espaces privés :
 //    /compte (clients connectés) et /admin (équipe AfriSime, double authentification obligatoire).
-// 2. Met en cache CDN les pages publiques : elles ne dépendent pas du visiteur. Une modification
+// 2. Garde en mémoire, par pays, l'accueil et la boutique déjà rendus (le CDN ne le peut pas : ils dépendent du cookie de pays).
+// 3. Met en cache CDN les pages publiques : elles ne dépendent pas du visiteur. Une modification
 //    faite dans le back-office retire ces pages du cache (src/lib/cache.ts) ; à défaut, elle est visible au plus tard après 2 × PUBLIC_CACHE_SECONDS.
 import { defineMiddleware } from 'astro:middleware';
 import { addCacheTag } from '@vercel/functions';
 import { auth } from './lib/auth';
-import { PUBLIC_PAGES_TAG } from './lib/cache';
+import { getRenderedPage, keepRenderedPage, PUBLIC_PAGES_TAG } from './lib/cache';
 import { COUNTRY_COOKIE, DEFAULT_COUNTRY, isCountry } from './lib/countries';
 import { isStaff } from './lib/roles';
 
@@ -27,6 +28,9 @@ const COUNTRY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const UNCACHED_PREFIXES = [...SESSION_PREFIXES, '/panier', '/commande', '/suivi', '/img'];
 
 export const PUBLIC_CACHE_SECONDS = 60;
+
+/** Pages rendues gardées en mémoire : en production seulement (en développement, chaque modification du code se voit aussitôt). */
+const PAGE_CACHE_ENABLED = import.meta.env.PROD || process.env.AFS_PAGE_CACHE === '1';
 
 const startsWithAny = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(`${p}/`));
 
@@ -77,7 +81,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!user.twoFactorEnabled) return context.redirect('/compte/securite?obligatoire=1');
   }
 
-  const response = await next();
+  // Accueil, boutique et fiches produit : HTML déjà rendu pour ce pays, gardé par l'instance (src/lib/cache.ts).
+  const pageKey =
+    PAGE_CACHE_ENABLED && context.request.method === 'GET' && (path === '/' || startsWithAny(path, COUNTRY_PAGES))
+      ? `${context.locals.country}|${context.url.pathname}${context.url.search}`
+      : null;
+  const cachedPage = pageKey ? getRenderedPage(pageKey) : undefined;
+  const response = cachedPage ?? (pageKey ? await keepRenderedPage(pageKey, await next()) : await next());
 
   if (path.startsWith('/compte') || path.startsWith('/admin')) {
     response.headers.set('Cache-Control', 'no-store');

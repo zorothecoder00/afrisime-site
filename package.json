@@ -25,16 +25,16 @@
     "admin:reset-2fa:prod": "tsx --env-file=.env.production.bak scripts/reset-2fa.ts"
   },
   "dependencies": {
-    "@astrojs/vercel": "^11.0.11",
+    "@astrojs/vercel": "^11.0.22",
     "@tailwindcss/vite": "^4.3.3",
-    "@vercel/functions": "^3.9.9",
-    "astro": "^7.3.5",
-    "better-auth": "^1.7.6",
+    "@vercel/functions": "^3.13.0",
+    "astro": "~7.3.5",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.3",
-    "markdown-it": "^15.0.2",
+    "markdown-it": "^15.0.3",
     "markdown-it-ins": "^4.0.0",
     "postgres": "^3.4.9",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "uqr": "^0.1.3"
   },

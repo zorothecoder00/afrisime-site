@@ -120,8 +120,19 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       patch.variants = variants;
     }
     if (typeof item.stock === 'number' && Number.isInteger(item.stock) && item.stock >= 0) {
-      patch.stock = item.stock;
-      const status = item.status ? undefined : statusForStock(currentStatus, item.stock);
+      // Comme pour erpRef : moins les commandes du site réservées mais pas encore sorties du dépôt
+      // (du format visé, sinon de tous les formats du produit).
+      const reserved = [...pending.entries()]
+        .filter(([key]) => (variantId ? key === `${product!.id}|${variantId}` : key.startsWith(`${product!.id}|`)))
+        .reduce((sum, [, pieces]) => sum + pieces, 0);
+      const stock = Math.max(0, item.stock - reserved);
+      if (variantId) {
+        // Stock d'un format : porté par le format, le produit en fait la somme.
+        const variants = patch.variants!.map((v) => (v.id === variantId ? { ...v, stock } : v));
+        patch.variants = variants;
+        patch.stock = variants.filter((v) => v.stock !== undefined).reduce((sum, v) => sum + v.stock!, 0);
+      } else patch.stock = stock;
+      const status = item.status ? undefined : statusForStock(currentStatus, patch.stock);
       if (status) patch.status = status;
     }
     if (typeof item.status === 'string' && (PRODUCT_STATUSES as readonly string[]).includes(item.status)) {

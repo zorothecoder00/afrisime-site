@@ -92,12 +92,15 @@ export const GET: APIRoute = async ({ request }) => {
       ),
     )
     .limit(BATCH);
+  let cancelledUnpaid = 0;
   for (const o of stale) {
     if (await setOrderStatus(o.id, 'annulee', { source: 'site', from: 'en-attente-paiement', note: `Annulée automatiquement : non payée sous ${UNPAID_CANCEL_HOURS} h` })) {
+      // Notification du client et stock réservé rendu.
       await afterStatusChange(o.number);
+      cancelledUnpaid++;
     }
   }
-  report.cancelledUnpaid = stale.length;
+  report.cancelledUnpaid = cancelledUnpaid;
 
   await db.delete(apiRateLimit).where(lt(apiRateLimit.windowStart, sql`now() - interval '1 day'`));
   await db.delete(searchLog).where(lt(searchLog.createdAt, sql`now() - interval '1 year'`));

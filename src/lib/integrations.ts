@@ -109,3 +109,34 @@ export async function sendOrderToErp(order: Order) {
   if ((order.country ?? 'TG') !== 'TG') return false;
   return post(ERP_API_URL, ERP_API_TOKEN, '/api/integrations/site-afrisime/commandes', order, 'erp');
 }
+
+export type ErpCancelResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Annule dans AfriGes le bon de commande d'une commande du site (POST
+ * <ERP_API_URL>/api/integrations/site-afrisime/commandes/annulation). AfriGes refuse si la
+ * commande est déjà prise en charge par le dépôt (validée, en préparation…) : elle ne doit
+ * alors pas être annulée sur le site non plus. Une commande inconnue d'AfriGes est annulable.
+ */
+export async function cancelOrderInErp(number: string, reason: string): Promise<ErpCancelResult> {
+  if (!ERP_API_URL) return { ok: true };
+  let res: Response;
+  try {
+    res = await fetch(new URL('/api/integrations/site-afrisime/commandes/annulation', ERP_API_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ERP_API_TOKEN ?? ''}` },
+      body: JSON.stringify({ number, reason }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (err) {
+    console.error('[integration:erp] annulation', number, err);
+    return { ok: false, message: 'AfriGes ne répond pas : la commande n’a pas été annulée. Réessayez dans quelques minutes.' };
+  }
+  if (res.ok || res.status === 404) return { ok: true };
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (res.status === 409 || res.status === 422) {
+    return { ok: false, message: body.error || 'La commande est déjà prise en charge par le dépôt : elle ne peut plus être annulée.' };
+  }
+  console.error('[integration:erp] annulation', number, res.status, body);
+  return { ok: false, message: 'AfriGes a refusé l’annulation : la commande n’a pas été annulée. Réessayez plus tard.' };
+}

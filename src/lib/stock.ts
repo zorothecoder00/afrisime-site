@@ -1,11 +1,13 @@
 // Stock des formats sur le site (en pièces) : communiqué chaque heure par AfriGes (ProductVariant.stock,
 // /api/erp/catalog), puis tenu à jour par les commandes du site en attendant la synchro suivante :
-//   - commande confirmée : son stock est déduit (orders.stockReservedAt) ;
-//   - commande annulée avant expédition : il est rendu ;
+//   - commande enregistrée (à payer, à valider ou confirmée) : son stock est déduit dans la même
+//     transaction, produits verrouillés ; s'il ne suffit plus, la commande est refusée (StockError) :
+//     deux clients ne peuvent pas acheter la dernière pièce (orders.stockReservedAt) ;
+//   - commande annulée avant expédition (dont impayée, annulée par la tâche planifiée) : il est rendu ;
 //   - synchro AfriGes : le stock reçu moins les commandes du site pas encore expédiées (AfriGes ne
 //     sort la marchandise qu'à la validation du bon de sortie, c'est-à-dire à l'expédition).
 // Un carton de 24 compte pour 24 pièces. Un format sans stock connu n'est pas limité.
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { orderLines, orders, products } from '../db/schema';
 import { invalidateCatalog } from './catalog';
 import { db } from './db';
@@ -14,8 +16,15 @@ import { offerFor, parseCartVariantId } from './sale-modes';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type ProductRow = typeof products.$inferSelect;
 
-/** Statuts où une commande confirmée n'est pas encore sortie du dépôt (stock réservé, pas encore déduit dans AfriGes). */
-export const PENDING_STOCK_STATUSES = ['confirmee', 'en-preparation'] as const;
+/** Statuts où une commande n'est pas encore sortie du dépôt (stock réservé, pas encore déduit dans AfriGes). */
+export const PENDING_STOCK_STATUSES = ['en-attente-paiement', 'a-valider', 'confirmee', 'en-preparation'] as const;
+
+/** Stock insuffisant au moment d'enregistrer la commande : `items` nomme les articles concernés. */
+export class StockError extends Error {
+  constructor(readonly items: string[]) {
+    super(`Stock insuffisant : ${items.join(', ')}`);
+  }
+}
 
 /** Pièces d'une ligne de commande : quantité × pièces par unité vendue (carton de 24…). */
 function piecesOf(product: Pick<ProductRow, 'variants'>, lineVariantId: string, quantity: number) {
@@ -51,24 +60,54 @@ function nextStatus(current: ProductRow['status'], stock: number): ProductRow['s
   return current;
 }
 
-async function moveStock(tx: Tx, orderId: string, sign: -1 | 1) {
+/** Pièces disponibles pour un format (même règle que le devis, src/lib/checkout.ts) ; null : pas de limite. */
+function availablePieces(product: ProductRow, variantId: string): number | null {
+  if (product.status === 'sur-commande') return null;
+  const variant = product.variants.find((v) => v.id === variantId);
+  if (variant?.stock !== undefined) return variant.stock;
+  return product.variants.length === 1 ? product.stock : null;
+}
+
+/**
+ * Déduit (sign = -1) ou rend (+1) le stock des lignes d'une commande. Avec `strict`, refuse
+ * (StockError) si une ligne demande plus que le stock restant, au lieu de le ramener à 0.
+ */
+async function moveStock(tx: Tx, orderId: string, sign: -1 | 1, strict = false) {
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
   const ids = [...new Set(lines.map((l) => l.productId))];
   if (!ids.length) return;
-  // Verrou des produits concernés : deux commandes simultanées ne lisent pas le même stock.
-  const rows = await tx.select().from(products).where(inArray(products.id, ids)).for('update');
+  // Verrou des produits concernés, toujours dans le même ordre (pas d'interblocage entre deux
+  // commandes) : deux commandes simultanées ne lisent pas le même stock.
+  const rows = await tx.select().from(products).where(inArray(products.id, ids)).orderBy(asc(products.id)).for('update');
+  const missing: string[] = [];
   for (const row of rows) {
     let product = row;
     for (const line of lines.filter((l) => l.productId === row.id)) {
       const p = piecesOf(product, line.variantId, line.quantity);
-      const patch = p ? applyDelta(product, p.variantId, sign * p.pieces) : null;
+      if (!p) continue;
+      const available = strict && sign < 0 ? availablePieces(product, p.variantId) : null;
+      if (available !== null && available < p.pieces) {
+        missing.push(line.name);
+        continue;
+      }
+      const patch = applyDelta(product, p.variantId, sign * p.pieces);
       if (patch) product = { ...product, ...patch };
     }
     if (product !== row) await tx.update(products).set({ variants: product.variants, stock: product.stock, status: product.status }).where(eq(products.id, row.id));
   }
+  if (missing.length) throw new StockError(missing);
 }
 
-/** Commande confirmée : son stock est déduit, une seule fois. */
+/**
+ * Nouvelle commande, dans la transaction qui l'enregistre : son stock est déduit, ou la
+ * transaction est annulée (StockError) si un article n'est plus disponible en quantité suffisante.
+ */
+export async function reserveStockForNewOrder(tx: Tx, orderId: string) {
+  await moveStock(tx, orderId, -1, true);
+  await tx.update(orders).set({ stockReservedAt: new Date() }).where(eq(orders.id, orderId));
+}
+
+/** Commande dont le stock n'a pas encore été réservé (passée avant la réservation à l'enregistrement) : déduit une seule fois. */
 export async function reserveStock(orderId: string) {
   const done = await db.transaction(async (tx) => {
     const [order] = await tx.select({ status: orders.status, reserved: orders.stockReservedAt }).from(orders).where(eq(orders.id, orderId)).for('update');

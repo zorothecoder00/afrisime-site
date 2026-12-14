@@ -7,7 +7,8 @@ import { quote } from '../../lib/checkout';
 import { db } from '../../lib/db';
 import type { Order } from '../../lib/integrations';
 import { notifyOrderPlaced } from '../../lib/notifications';
-import { reserveStock } from '../../lib/stock';
+import { StockError } from '../../lib/stock';
+import { invalidateCatalog } from '../../lib/catalog';
 import { findOrderByIdempotencyKey, PromoLimitError, pushOrderToErp, saveOrder } from '../../lib/orders';
 import { ONLINE_METHODS, PaymentError, startPayment } from '../../lib/payments/service';
 import { checkoutPaymentMethods, getSettings } from '../../lib/settings';
@@ -85,6 +86,10 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   try {
     saved = await saveOrder(draft, idemKey, locals.user?.id ?? null, q.promo?.applied ? q.promo.code : null);
   } catch (err) {
+    if (err instanceof StockError) {
+      const message = `Plus assez de stock pour : ${err.items.join(', ')}. Actualisez votre panier.`;
+      return json({ error: message, errors: { items: message } }, 409);
+    }
     if (err instanceof PromoLimitError) {
       return json({ error: 'Ce code promo vient d’atteindre sa limite d’utilisation. Retirez-le pour continuer.', errors: { promoCode: 'Code épuisé.' } }, 409);
     }
@@ -98,11 +103,9 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   // La commande est enregistrée : un échec de l'ERP, des notifications ou du prestataire ne la bloque pas.
   const [row] = await db.select().from(orders).where(eq(orders.number, order.number)).limit(1);
   await notifyOrderPlaced(order, accessToken).catch(console.error);
-  if (order.status === 'confirmee') {
-    // Stock du site déduit dès la confirmation (paiement à la livraison) ; payée en ligne : au paiement.
-    await reserveStock(row.id).catch(console.error);
-    await pushOrderToErp(row);
-  }
+  // Stock déjà réservé à l'enregistrement (saveOrder) : le catalogue affiche le nouveau stock.
+  invalidateCatalog();
+  if (order.status === 'confirmee') await pushOrderToErp(row);
 
   let paymentUrl: string | undefined;
   if (order.status === 'en-attente-paiement' && ONLINE_METHODS.includes(order.paymentMethod)) {

@@ -4,10 +4,10 @@ import { alias } from 'drizzle-orm/pg-core';
 import { timingSafeEqual } from 'node:crypto';
 import { orderEvents, orderLines, orders, products, user } from '../db/schema';
 import { db } from './db';
-import { sendOrderToErp, type Order } from './integrations';
+import { cancelOrderInErp, sendOrderToErp, type Order } from './integrations';
 import { notifyOrderStatus } from './notifications';
 import { consumePromo } from './promotions';
-import { syncStockForOrder } from './stock';
+import { reserveStockForNewOrder, syncStockForOrder } from './stock';
 import { offerFor, parseCartVariantId } from './sale-modes';
 
 type OrderRow = typeof orders.$inferSelect;
@@ -57,7 +57,8 @@ export function newAccessToken() {
 /**
  * Enregistre la commande. Si la même clé d'idempotence a déjà été utilisée
  * (double clic, requêtes simultanées), renvoie la commande existante sans en créer une autre.
- * Lève PromoLimitError si le code promo a atteint sa limite entre-temps.
+ * Lève PromoLimitError si le code promo a atteint sa limite entre-temps, StockError si un article
+ * n'est plus disponible en quantité suffisante (rien n'est alors enregistré).
  */
 export async function saveOrder(order: Order, idempotencyKey: string, userId: string | null, promoCode: string | null) {
   const accessToken = newAccessToken();
@@ -87,6 +88,8 @@ export async function saveOrder(order: Order, idempotencyKey: string, userId: st
     if (!row) return false;
     if (promoCode && !(await consumePromo(tx, promoCode))) throw new PromoLimitError();
     await tx.insert(orderLines).values(order.lines.map((line) => ({ ...line, orderId: row.id })));
+    // Stock réservé dans la même transaction : StockError annule tout si un article vient de partir.
+    await reserveStockForNewOrder(tx, row.id);
     await tx.insert(orderEvents).values({ orderId: row.id, status: order.status, source: 'site', note: 'Commande passée sur le site' });
     return true;
   });
@@ -210,6 +213,25 @@ export async function setOrderStatus(
     await tx.insert(orderEvents).values({ orderId, status, source: meta.source, actorId: meta.actorId ?? null, note: meta.note || null });
     return true;
   });
+}
+
+/**
+ * Annulation demandée sur le site (client ou équipe). Une commande du Togo déjà due a pu être
+ * transmise à AfriGes : elle y est d'abord annulée, sinon AfriGes la préparerait quand même et
+ * la renverrait « confirmée ». Si AfriGes refuse (commande déjà prise en charge par le dépôt) ou
+ * ne répond pas, rien n'est annulé et le message est renvoyé.
+ */
+export async function cancelOrder(
+  row: OrderRow,
+  meta: { source: OrderEventSource; actorId?: string | null; note?: string | null },
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (row.status === 'annulee') return { ok: true };
+  if (row.country === 'TG' && !NOT_DUE_STATUSES.includes(row.status)) {
+    const erp = await cancelOrderInErp(row.number, meta.note ?? '');
+    if (!erp.ok) return erp;
+  }
+  const changed = await setOrderStatus(row.id, 'annulee', { ...meta, from: row.status });
+  return changed ? { ok: true } : { ok: false, message: 'La commande a changé de statut entre-temps. Actualisez la page.' };
 }
 
 /** Suite d'un changement de statut : notification du client, stock du site et transmission à l'ERP si besoin. */

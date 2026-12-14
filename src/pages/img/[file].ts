@@ -6,9 +6,9 @@ import { readFile } from '../../lib/media';
 export const GET: APIRoute = async ({ params, url }) => {
   const id = (params.file ?? '').replace(/\.webp$/, '');
   if (!/^[a-f0-9]{20}$/.test(id)) return new Response(null, { status: 404 });
-  const file = await readFile(id);
+  const file = await readFile(id, url.searchParams.get('taille') === 'mini' ? 'thumb' : 'data');
   if (!file || file.private || file.kind !== 'image') return new Response(null, { status: 404 });
-  const data = url.searchParams.get('taille') === 'mini' && file.thumb ? file.thumb : file.data;
+  const data = file.data;
   return new Response(new Uint8Array(data), {
     headers: {
       'Content-Type': 'image/webp',

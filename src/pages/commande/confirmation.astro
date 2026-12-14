@@ -8,7 +8,7 @@ import OrderProgress from '../../components/OrderProgress.astro';
 import Icon from '../../components/ui/Icon.astro';
 import { audit } from '../../lib/audit';
 import { formatDate, formatPrice as formatAmount, ORDER_STATUS_LABELS, PAYMENT_LABELS } from '../../lib/format';
-import { afterStatusChange, CUSTOMER_CANCELLABLE, findOrderByToken, setOrderStatus } from '../../lib/orders';
+import { afterStatusChange, cancelOrder, CUSTOMER_CANCELLABLE, findOrderByToken } from '../../lib/orders';
 import { listPaymentsForOrder, ONLINE_METHODS, onlinePaymentAvailable } from '../../lib/payments/service';
 import { rateLimit } from '../../lib/server';
 import { activeZones, contactLinks, enabledPaymentMethods, getSettings } from '../../lib/settings';
@@ -30,13 +30,13 @@ if (detail && Astro.request.method === 'POST') {
     else if (detail.row.paidAt) error = 'Cette commande est déjà payée : contactez le service client, qui organisera le remboursement.';
     else {
       const reason = clean(form.get('reason'), 300);
-      const ok = await setOrderStatus(detail.row.id, 'annulee', { source: 'client', from: detail.row.status, note: reason ? `Annulée par le client : ${reason}` : 'Annulée par le client' });
-      if (ok) {
+      const result = await cancelOrder(detail.row, { source: 'client', note: reason ? `Annulée par le client : ${reason}` : 'Annulée par le client' });
+      if (result.ok) {
         await audit({ action: 'commande-annulee-client', target: detail.row.number, ipAddress: Astro.clientAddress });
         await afterStatusChange(detail.row.number);
         return Astro.redirect(`${Astro.url.pathname}?n=${encodeURIComponent(number)}&t=${token}&ok=annulee`, 303);
       }
-      error = 'La commande a changé de statut entre-temps. Actualisez la page.';
+      error = result.message;
     }
   }
   detail = await findOrderByToken(number, token);

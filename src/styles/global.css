@@ -2,7 +2,7 @@
 
 /* ───────── Design system AfriSime ───────── */
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
   --color-brand-950: #0a2a20;
   --color-brand-900: #0f3d2e;

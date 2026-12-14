@@ -2,7 +2,7 @@
 // Les fichiers sont stockés en base (table media) : aucun service de stockage externe
 // n'est nécessaire. Pour un volume important, remplacer storeFile/readFile par un
 // stockage objet (Vercel Blob, S3…) sans changer les pages.
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { media } from '../db/schema';
 import { db } from './db';
@@ -55,8 +55,22 @@ function newMediaId() {
   return crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 }
 
+/**
+ * Formats réellement décodés. sharp reconnaît le format au contenu, pas au type annoncé par le
+ * navigateur : un SVG ou un TIFF déguisé en « image/png » est refusé ici, avant tout décodage.
+ */
+const DECODED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif']);
+/**
+ * Taille maximale d'une image (en pixels) : une petite image peut annoncer des dimensions énormes
+ * (« bombe de décompression ») et épuiser la mémoire du serveur. 40 Mpx couvrent toutes les photos.
+ */
+const MAX_INPUT_PIXELS = 40_000_000;
+
 async function toWebp(buffer: Buffer) {
-  const image = sharp(buffer, { failOn: 'error' }).rotate(); // rotate() applique l'orientation EXIF
+  const options = { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS } as const;
+  const { format } = await sharp(buffer, options).metadata();
+  if (!format || !DECODED_FORMATS.has(format)) throw new UploadError('Format d’image non pris en charge.');
+  const image = sharp(buffer, options).rotate(); // rotate() applique l'orientation EXIF
   const full = await image
     .clone()
     .resize({ width: FULL_SIZE, height: FULL_SIZE, fit: 'inside', withoutEnlargement: true })
@@ -89,8 +103,9 @@ export async function storeUpload(
     let processed;
     try {
       processed = await toWebp(buffer);
-    } catch {
-      throw new UploadError(`« ${filename} » n'est pas une image lisible.`);
+    } catch (err) {
+      if (err instanceof Error && /pixel limit/i.test(err.message)) throw new UploadError(`« ${filename} » est trop grande (40 millions de pixels maximum).`);
+      throw new UploadError(`« ${filename} » n'est pas une image lisible (JPG, PNG, WebP, AVIF ou GIF).`);
     }
     const id = newMediaId();
     await db.insert(media).values({
@@ -130,8 +145,17 @@ export async function storeUpload(
   throw new UploadError(options.allowDocuments ? 'Formats acceptés : PDF, JPG, PNG, WebP.' : 'Formats acceptés : JPG, PNG, WebP, AVIF, GIF.');
 }
 
-export async function readFile(id: string) {
-  const [row] = await db.select().from(media).where(eq(media.id, id)).limit(1);
+/**
+ * Lit un fichier de la médiathèque. Seul le contenu demandé est lu en base : la photo en taille
+ * normale, ou sa miniature (`thumb`) si elle existe, sinon la photo.
+ */
+export async function readFile(id: string, part: 'data' | 'thumb' = 'data') {
+  const content = part === 'thumb' ? sql<Buffer>`coalesce(${media.thumb}, ${media.data})` : media.data;
+  const [row] = await db
+    .select({ id: media.id, kind: media.kind, mime: media.mime, filename: media.filename, private: media.private, data: content })
+    .from(media)
+    .where(eq(media.id, id))
+    .limit(1);
   return row;
 }
 

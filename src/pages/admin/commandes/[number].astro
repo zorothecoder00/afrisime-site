@@ -8,7 +8,7 @@ import { audit } from '../../../lib/audit';
 import { db } from '../../../lib/db';
 import { CURRENCY_LABEL, formatDateTime, formatPrice as formatAmount, ORDER_STATUS_LABELS, PAYMENT_LABELS, PAYMENT_STATUS_LABELS } from '../../../lib/format';
 import { erpConfigured } from '../../../lib/integrations';
-import { afterStatusChange, getOrderDetail, ORDER_TRANSITIONS, pushOrderToErp, setOrderStatus, type OrderStatus } from '../../../lib/orders';
+import { afterStatusChange, cancelOrder, getOrderDetail, ORDER_TRANSITIONS, pushOrderToErp, setOrderStatus, type OrderStatus } from '../../../lib/orders';
 import { listPaymentsForOrder, refreshPayment } from '../../../lib/payments/service';
 import { can } from '../../../lib/roles';
 import { commerceOf, getSettings } from '../../../lib/settings';
@@ -37,12 +37,20 @@ if (Astro.request.method === 'POST') {
     const note = clean(form.get('note'), 500);
     if (!ORDER_TRANSITIONS[detail.row.status].includes(next)) {
       error = `Passage de « ${ORDER_STATUS_LABELS[detail.row.status]} » à ce statut impossible.`;
-    } else if (!(await setOrderStatus(detail.row.id, next, { source: 'back-office', actorId: me.id, note, from: detail.row.status }))) {
-      error = 'La commande a été modifiée entre-temps. Vérifiez son statut actuel ci-dessous.';
     } else {
-      await audit({ actorId: me.id, action: 'commande-statut', target: number, details: { from: detail.row.status, to: next }, ipAddress: Astro.clientAddress });
-      await afterStatusChange(number);
-      return Astro.redirect(`/admin/commandes/${number}?ok=statut`, 303);
+      // Annulation : d'abord dans AfriGes si la commande y a été transmise (src/lib/orders.ts › cancelOrder).
+      const result =
+        next === 'annulee'
+          ? await cancelOrder(detail.row, { source: 'back-office', actorId: me.id, note })
+          : (await setOrderStatus(detail.row.id, next, { source: 'back-office', actorId: me.id, note, from: detail.row.status }))
+            ? { ok: true as const }
+            : { ok: false as const, message: 'La commande a été modifiée entre-temps. Vérifiez son statut actuel ci-dessous.' };
+      if (!result.ok) error = result.message;
+      else {
+        await audit({ actorId: me.id, action: 'commande-statut', target: number, details: { from: detail.row.status, to: next }, ipAddress: Astro.clientAddress });
+        await afterStatusChange(number);
+        return Astro.redirect(`/admin/commandes/${number}?ok=statut`, 303);
+      }
     }
   }
 
