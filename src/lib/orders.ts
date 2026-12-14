@@ -90,12 +90,34 @@ export async function saveOrder(order: Order, idempotencyKey: string, userId: st
     await tx.insert(orderLines).values(order.lines.map((line) => ({ ...line, orderId: row.id })));
     // Stock réservé dans la même transaction : StockError annule tout si un article vient de partir.
     await reserveStockForNewOrder(tx, row.id);
+    await addSales(tx, row.id, 1);
     await tx.insert(orderEvents).values({ orderId: row.id, status: order.status, source: 'site', note: 'Commande passée sur le site' });
     return true;
   });
   if (created) return { order, accessToken, created };
   const existing = (await findOrderByIdempotencyKey(idempotencyKey))!;
   return { ...existing, created };
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Ventes des produits (« N vendus », products.sold) : +quantité à l'enregistrement d'une commande,
+ * −quantité à son annulation, dans la même transaction. Le catalogue lit ce compteur au lieu de
+ * recompter toutes les lignes de commande.
+ */
+async function addSales(tx: Tx, orderId: string, sign: 1 | -1) {
+  const rows = await tx
+    .select({ productId: orderLines.productId, quantity: sql<number>`sum(${orderLines.quantity})`.mapWith(Number) })
+    .from(orderLines)
+    .where(eq(orderLines.orderId, orderId))
+    .groupBy(orderLines.productId);
+  for (const r of rows) {
+    await tx
+      .update(products)
+      .set({ sold: sql`greatest(0, ${products.sold} + ${sign * r.quantity})` })
+      .where(eq(products.id, r.productId));
+  }
 }
 
 export async function markOrderSynced(number: string) {
@@ -210,6 +232,8 @@ export async function setOrderStatus(
       .where(meta.from ? and(eq(orders.id, orderId), eq(orders.status, meta.from)) : eq(orders.id, orderId))
       .returning({ id: orders.id });
     if (!updated.length) return false;
+    // Annulation : ses quantités ne comptent plus dans les ventes (annulée est définitive).
+    if (status === 'annulee' && meta.from && meta.from !== 'annulee') await addSales(tx, orderId, -1);
     await tx.insert(orderEvents).values({ orderId, status, source: meta.source, actorId: meta.actorId ?? null, note: meta.note || null });
     return true;
   });

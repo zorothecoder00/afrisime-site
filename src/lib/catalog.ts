@@ -1,7 +1,7 @@
 // Lecture du catalogue (produits, catégories, marques) administré dans le back-office.
 // Les objets gardent la forme { id, data } utilisée par les pages et composants.
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
-import { brands, categories, media, orderLines, orders, products, type ProductFeature, type ProductVariant, type ShowcaseVideo } from '../db/schema';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { brands, categories, media, products, type ProductFeature, type ProductVariant, type ShowcaseVideo } from '../db/schema';
 import { cached, invalidate } from './cache';
 import { db } from './db';
 import { currencyOf, DEFAULT_COUNTRY, isCountry, type CountryCode } from './countries';
@@ -76,23 +76,6 @@ async function loadImages(ids: string[]) {
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-/**
- * Quantités vendues par produit (« N vendus » sur les cartes). Le calcul parcourt toutes les lignes
- * de commande : il est gardé 10 minutes, à part du catalogue (rechargé toutes les 30 secondes et à
- * chaque commande), un chiffre de ventes n'ayant pas besoin d'être exact à la minute.
- */
-function soldCounts() {
-  return cached('stats:ventes', 10 * 60_000, async () => {
-    const rows = await db
-      .select({ productId: orderLines.productId, sold: sql<number>`sum(${orderLines.quantity})`.mapWith(Number) })
-      .from(orderLines)
-      .innerJoin(orders, eq(orders.id, orderLines.orderId))
-      .where(ne(orders.status, 'annulee'))
-      .groupBy(orderLines.productId);
-    return new Map(rows.map((r) => [r.productId, r.sold]));
-  });
-}
-
 async function loadCatalog(includeUnpublished: boolean) {
   const [productRows, categoryRows, brandRows] = await Promise.all([
     db
@@ -108,7 +91,7 @@ async function loadCatalog(includeUnpublished: boolean) {
     ...categoryRows.flatMap((c) => (c.imageId ? [c.imageId] : [])),
     ...brandRows.flatMap((b) => (b.logoId ? [b.logoId] : [])),
   ];
-  const [images, soldById, ratings] = await Promise.all([loadImages([...new Set(imageIds)]), soldCounts(), ratingSummaries()]);
+  const [images, ratings] = await Promise.all([loadImages([...new Set(imageIds)]), ratingSummaries()]);
 
   const categoryList: Category[] = categoryRows.map((c) => ({
     id: c.id,
@@ -148,7 +131,7 @@ async function loadCatalog(includeUnpublished: boolean) {
       images: p.imageIds.map((id) => images.get(id)).filter((i): i is ImageRef => !!i),
       videos: p.videos ?? [],
       leadTime: p.leadTime,
-      sold: soldById.get(p.id) ?? 0,
+      sold: p.sold,
       rating: ratings.get(p.id) ?? null,
       published: p.published,
       seoTitle: p.seoTitle,

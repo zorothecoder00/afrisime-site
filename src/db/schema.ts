@@ -393,6 +393,8 @@ export const products = pgTable(
     stock: integer('stock'),
     badges: jsonb('badges').$type<string[]>().notNull().default([]),
     popularity: integer('popularity').notNull().default(0),
+    /** Quantité vendue (commandes non annulées) : +quantité à l'enregistrement, −quantité à l'annulation (src/lib/orders.ts). */
+    sold: integer('sold').notNull().default(0),
     imageIds: jsonb('image_ids').$type<string[]>().notNull().default([]),
     /** Vidéos de la fiche produit (src/lib/videos.ts). */
     videos: jsonb('videos').$type<ShowcaseVideo[]>().notNull().default([]),
