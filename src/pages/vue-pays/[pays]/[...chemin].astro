@@ -1,0 +1,9 @@
+---
+// Adresse interne d'une page publique pour un pays : /vue-pays/GH/boutique est la boutique du Ghana.
+// vercel.json y réécrit /, /boutique et les fiches produit selon le cookie de pays (ou le pays de
+// la connexion), avant le cache du CDN : chaque pays a ainsi sa propre copie en cache.
+// Le middleware (src/middleware.ts › vue par pays) sert la vraie page ; ce fichier n'existe que pour
+// que la route soit déclarée à Vercel. Il n'est jamais rendu, sauf adresse invalide.
+export const prerender = false;
+return new Response(null, { status: 404 });
+---
