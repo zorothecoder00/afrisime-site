@@ -11,8 +11,6 @@ export const GET: APIRoute = ({ site }) =>
       'Disallow: /commande',
       'Disallow: /compte',
       'Disallow: /suivi',
-      // Adresses internes des pages par pays (réécriture vercel.json, jamais affichées au visiteur).
-      'Disallow: /vue-pays/',
       '',
       `Sitemap: ${new URL('sitemap.xml', site).href}`,
     ].join('\n'),

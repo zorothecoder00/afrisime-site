@@ -1,10 +1,8 @@
 // 1. Lit la session là où elle sert (/compte, /admin, /api) et protège les espaces privés :
 //    /compte (clients connectés) et /admin (équipe AfriSime, double authentification obligatoire).
-// 2. Accueil et boutique dépendent du pays : vercel.json les réécrit vers /vue-pays/<pays>/… (une copie
-//    par pays en cache CDN, voir countryView) ; chaque instance garde aussi en mémoire les pages rendues.
+// 2. Garde en mémoire, par pays, l'accueil et la boutique déjà rendus (le CDN ne le peut pas : ils dépendent du cookie de pays).
 // 3. Met en cache CDN les pages publiques : elles ne dépendent pas du visiteur. Une modification
 //    faite dans le back-office retire ces pages du cache (src/lib/cache.ts) ; à défaut, elle est visible au plus tard après 2 × PUBLIC_CACHE_SECONDS.
-import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { addCacheTag } from '@vercel/functions';
 import { auth } from './lib/auth';
@@ -36,60 +34,11 @@ const PAGE_CACHE_ENABLED = import.meta.env.PROD || process.env.AFS_PAGE_CACHE ==
 
 const startsWithAny = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(`${p}/`));
 
-/**
- * Vue par pays : vercel.json réécrit /, /boutique et /boutique/<produit> vers /vue-pays/<pays>/…
- * d'après le cookie de pays (sinon le pays de la connexion), avant le cache du CDN. L'adresse
- * réécrite est la clé du cache : chaque pays a sa propre copie, servie sans appeler le serveur.
- * Le visiteur ne voit jamais cette adresse ; la page est rendue pour l'adresse publique.
- */
-const COUNTRY_VIEW_PATH = /^\/vue-pays\/([A-Za-z]{2})(\/.*)?$/;
-
-async function countryView(context: APIContext, next: MiddlewareNext, code: string, rest: string) {
-  const publicPath = rest.replace(/\/$/, '') || '/';
-  if (!(publicPath === '/' || startsWithAny(publicPath, COUNTRY_PAGES))) return new Response(null, { status: 404 });
-  const target = new URL(publicPath + context.url.search, context.url);
-
-  // Changement de pays (?pays=GH) : mémorisé, puis retour à l'adresse publique sans le paramètre.
-  const wanted = target.searchParams.get('pays')?.toUpperCase();
-  if (isCountry(wanted)) {
-    context.cookies.set(COUNTRY_COOKIE, wanted, { path: '/', maxAge: COUNTRY_COOKIE_MAX_AGE, sameSite: 'lax' });
-    target.searchParams.delete('pays');
-    return context.redirect(target.pathname + target.search, 302);
-  }
-
-  // Pays inconnu de la boutique (visiteur d'un autre continent) : Togo, comme sans réécriture.
-  context.locals.country = isCountry(code) ? code : DEFAULT_COUNTRY;
-  const key = `${context.locals.country}|${target.pathname}${target.search}`;
-  const cachedPage = PAGE_CACHE_ENABLED && context.request.method === 'GET' ? getRenderedPage(key) : undefined;
-  const response = cachedPage ?? (PAGE_CACHE_ENABLED && context.request.method === 'GET' ? await keepRenderedPage(key, await next(target)) : await next(target));
-
-  // Diagnostic (curl -I) : pays de la copie servie, pour vérifier qu'aucun pays ne reçoit celle d'un autre.
-  response.headers.set('X-Afs-Pays', context.locals.country);
-  // Aucun cookie posé ici : une réponse avec Set-Cookie ne serait pas gardée par le CDN.
-  if (
-    context.request.method === 'GET' &&
-    response.status === 200 &&
-    !response.headers.has('Set-Cookie') &&
-    (response.headers.get('Content-Type') ?? '').includes('text/html')
-  ) {
-    response.headers.set('Cache-Control', `public, max-age=0, s-maxage=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=${PUBLIC_CACHE_SECONDS}`);
-    // Purgée, comme les autres pages publiques, à chaque modification faite dans le back-office.
-    await addCacheTag(PUBLIC_PAGES_TAG);
-  } else if (!response.headers.has('Cache-Control')) {
-    response.headers.set('Cache-Control', 'private, no-cache');
-  }
-  return response;
-}
-
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = null;
   context.locals.session = null;
   context.locals.country = DEFAULT_COUNTRY;
   if (context.isPrerendered) return next();
-
-  // Copie d'une page par pays (réécriture vercel.json), mise en cache par le CDN.
-  const view = context.url.pathname.match(COUNTRY_VIEW_PATH);
-  if (view) return countryView(context, next, view[1].toUpperCase(), view[2] ?? '/');
 
   const path = context.url.pathname.replace(/\/$/, '') || '/';
 
